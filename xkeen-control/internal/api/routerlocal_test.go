@@ -12,6 +12,36 @@ import (
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/routerlocal"
 )
 
+func TestRouterHealthIsAuthenticatedAndDoesNotQueryRouter(t *testing.T) {
+	legacy, _, _ := newTestServer(t)
+	devices := newSecureDeviceStore(t)
+	pairDevice(t, devices, auth.ScopeOwner, "Owner")
+	viewer := pairFromOwner(t, devices, auth.ScopeViewer, "Viewer")
+	guard := routerlocal.NewGuardedRunner(nil) // Health must never call the runner.
+	secure := NewSecure(legacy, devices, staticCapabilities(), WithRouterHealth(guard))
+	for _, tc := range []struct {
+		method, token string
+		status        int
+	}{
+		{http.MethodGet, "", http.StatusUnauthorized},
+		{http.MethodGet, viewer.Token, http.StatusOK},
+		{http.MethodPost, viewer.Token, http.StatusMethodNotAllowed},
+	} {
+		req := httptest.NewRequest(tc.method, "/v1/system/router-health", nil)
+		if tc.token != "" {
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		response := httptest.NewRecorder()
+		secure.ServeHTTP(response, req)
+		if response.Code != tc.status {
+			t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+		}
+		if response.Code == http.StatusOK && !strings.Contains(response.Body.String(), `"status":"unknown"`) {
+			t.Fatal(response.Body.String())
+		}
+	}
+}
+
 func TestSecureRouterLocalRoutesKeepTrustedPhonesSeparateAndEnforceScopes(t *testing.T) {
 	legacy, _, _ := newTestServer(t)
 	devices := newSecureDeviceStore(t)

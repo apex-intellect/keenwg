@@ -294,6 +294,39 @@ func TestOwnedActivationMarksOnlyXKeenAndCatalogNodes(t *testing.T) {
 	if len(active) != 1 || active[0] != "owned-active" {
 		t.Fatalf("active nodes=%v catalog=%+v", active, updated)
 	}
+	// Switching back to the subscription uses the same XKeen runtime. A later
+	// adapter projection must not leave the old owned node marked active.
+	xkeen.Sources[0].AdapterStateVersion++
+	xkeen.Nodes[0].Active = true
+	updated, err = store.ReplaceAdapterProjection(context.Background(), updated.StateVersion, "sync-xkeen-again-0003", requestDigest("back-to-xkeen"), "xkeen", xkeen.Sources, xkeen.Nodes, RecordedResult{Kind: "sync", Result: "committed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	active = nil
+	for _, node := range updated.Nodes {
+		if node.Active {
+			active = append(active, node.ID)
+		}
+	}
+	if len(active) != 1 || active[0] != "xkeen-node" {
+		t.Fatalf("two active nodes after returning to subscription: %v", active)
+	}
+	wg := foreignProjection("wireguard", 1, "wg-source", "wg-node")
+	wg.Nodes[0].Active = true
+	updated, err = store.ReplaceAdapterProjection(context.Background(), updated.StateVersion, "sync-wireguard-0004", requestDigest("wg"), "wireguard", wg.Sources, wg.Nodes, RecordedResult{Kind: "sync", Result: "committed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	xkeen.Sources[0].AdapterStateVersion++
+	updated, err = store.ReplaceAdapterProjection(context.Background(), updated.StateVersion, "sync-xkeen-again-0005", requestDigest("xkeen-wg"), "xkeen", xkeen.Sources, xkeen.Nodes, RecordedResult{Kind: "sync", Result: "committed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range updated.Nodes {
+		if node.ID == "wg-node" && !node.Active {
+			t.Fatal("independent WireGuard selection was cleared")
+		}
+	}
 }
 
 func foreignProjection(adapterID string, version uint64, sourceID, nodeID string) struct {

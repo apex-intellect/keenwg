@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"errors"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -214,12 +215,19 @@ func RunCompanion(ctx context.Context, cfg config.Config, version, root string) 
 		controller.engine.SetExternalBusyProbe(selfUpdater.pending)
 		selfUpdater.mutationGuard = controller.engine.AcquireExclusive
 	}
+	routerRunner := routerlocal.NewGuardedRunner(routerlocal.ExecRunner{Executable: rootedPath(root, "/opt/bin/ndmq")})
+	routerRunner.Report = func(event routerlocal.CommandEvent) {
+		log.Printf("router_control kind=%s result=%s duration_ms=%d", event.Kind, event.Result, event.DurationMS)
+	}
+	supportReporter := newSupportReporter(store, version, support.NewDefault())
+	supportReporter.routerHealth = routerRunner.Health
 	secureOptions := []api.SecureOption{
 		api.WithCatalog(catalogStore),
 		api.WithConnectionCoordinator(coordinator),
-		api.WithSupport(newSupportReporter(store, version, support.NewDefault())),
+		api.WithSupport(supportReporter),
 		api.WithBackup(backupManager{backupService}),
-		api.WithRouterLocal(routerlocal.NewService(routerlocal.ExecRunner{Executable: rootedPath(root, "/opt/bin/ndmq")})),
+		api.WithRouterLocal(routerlocal.NewService(routerRunner)),
+		api.WithRouterHealth(routerRunner),
 		api.WithWireGuardHistory(historyproxy.New(rootedPath(root, "/opt/etc/keenwg/config.json"))),
 		api.WithSubscriptionConfiguration(subscriptionURLs),
 		api.WithSelfUpdater(selfUpdater),

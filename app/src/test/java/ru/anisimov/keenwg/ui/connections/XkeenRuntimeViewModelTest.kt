@@ -35,6 +35,34 @@ class XkeenRuntimeViewModelTest {
     @Before fun setup() = Dispatchers.setMain(dispatcher)
     @After fun teardown() = Dispatchers.resetMain()
 
+    @Test fun `network reconnect replaces read but never repeats a mutation`() = runTest(dispatcher) {
+        val gateway = RuntimeFake()
+        val vm = model(gateway)
+        advanceUntilIdle()
+        gateway.getGate = CompletableDeferred()
+        vm.refresh()
+        runCurrent()
+        gateway.getGate = null
+        vm.reconnect()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.loading)
+        assertEquals(true, vm.state.value.running)
+        assertEquals(0, gateway.postCount)
+
+        gateway.postGate = CompletableDeferred()
+        vm.requestEnabled(false)
+        vm.confirmStop()
+        runCurrent()
+        vm.reconnect()
+        runCurrent()
+        assertTrue(vm.state.value.changing)
+        assertEquals(1, gateway.postCount)
+        gateway.postGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(false, vm.state.value.running)
+        assertEquals(1, gateway.postCount)
+    }
+
     @Test fun `stop needs explicit confirmation and cancelling sends no mutation`() = runTest(dispatcher) {
         val gateway = RuntimeFake()
         val vm = model(gateway)
@@ -161,9 +189,11 @@ class XkeenRuntimeViewModelTest {
         var postCount = 0
         var postGate: CompletableDeferred<Unit>? = null
         var getFailure: Exception? = null
+        var getGate: CompletableDeferred<Unit>? = null
         val calls = mutableListOf<String>()
         override suspend fun status(endpoint: CompanionEndpoint): XkeenRuntimeStatus {
             calls += "GET"
+            getGate?.await()
             getFailure?.let { throw it }
             return XkeenRuntimeStatus(1, running, true)
         }

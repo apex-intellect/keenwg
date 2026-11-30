@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.anisimov.keenwg.ui.components.NetworkRefreshEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.anisimov.keenwg.ui.components.StatusNotice
 import ru.anisimov.keenwg.data.catalog.CatalogErrorCode
@@ -99,6 +100,7 @@ fun ConnectionsScreen(
     viewModel: ConnectionsViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    NetworkRefreshEffect { viewModel.reconnect() }
     val context = LocalContext.current
     var showImport by remember { mutableStateOf(false) }
     var importLabel by remember { mutableStateOf("") }
@@ -129,6 +131,18 @@ fun ConnectionsScreen(
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             XkeenRuntimePanel(Modifier.padding(horizontal = KeenSpacing.screen, vertical = KeenSpacing.group))
+            if (state.catalog != null && state.stale) {
+                Column(Modifier.padding(horizontal = KeenSpacing.screen)) {
+                    StatusNotice(
+                        stringResource(R.string.connections_state_unverified),
+                        detail = stringResource(R.string.connections_state_unverified_detail),
+                        isError = !state.loading,
+                    )
+                    if (!state.loading) TextButton(onClick = { viewModel.loadCatalog() }) {
+                        Text(stringResource(R.string.connections_retry))
+                    }
+                }
+            }
             Box(Modifier.weight(1f)) {
                 when {
                     state.loading && state.catalog == null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
@@ -293,7 +307,7 @@ private fun ConnectionsContent(state: ConnectionsUiState, viewModel: Connections
             val test = state.tests[card.id]?.result
             Card(
                 onClick = { viewModel.requestActivation(card.id) },
-                enabled = !card.active && card.id !in state.busyNodes,
+                enabled = !state.loading && !state.stale && !card.active && card.id !in state.busyNodes,
                 modifier = Modifier.fillMaxWidth().heightIn(min = KeenScale.dp96),
                 shape = ContinuousShape(KeenRadius.card),
                 colors = CardDefaults.cardColors(

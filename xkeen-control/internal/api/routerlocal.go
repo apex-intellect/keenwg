@@ -9,6 +9,22 @@ import (
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/routerlocal"
 )
 
+type RouterHealthProvider interface {
+	Health() routerlocal.ControlHealth
+}
+
+func WithRouterHealth(provider RouterHealthProvider) SecureOption {
+	return func(s *SecureServer) { s.routerHealth = provider }
+}
+
+func (s *SecureServer) handleRouterHealth(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w, http.MethodGet)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.routerHealth.Health())
+}
+
 type RouterLocalService interface {
 	SnapshotHome(context.Context) (routerlocal.HomeDocument, error)
 	RecoverHome(context.Context) (routerlocal.HomeDocument, error)
@@ -212,6 +228,9 @@ func isReservationRoute(path string) bool {
 
 func writeRouterLocalError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, routerlocal.ErrRouterBusy), errors.Is(err, routerlocal.ErrRouterCoolingDown):
+		w.Header().Set("Retry-After", "30")
+		writeError(w, http.StatusServiceUnavailable, "router_unavailable")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, routerlocal.ErrCommandTimeout):
 		writeError(w, http.StatusGatewayTimeout, "router_timeout")
 	case errors.Is(err, routerlocal.ErrInvalidRequest):

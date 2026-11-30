@@ -75,6 +75,7 @@ fun OverviewScreen(
     onSetup: () -> Unit,
     onOpenDestination: (TopLevelDestination) -> Unit = {},
 ) {
+    ru.anisimov.keenwg.ui.components.NetworkRefreshEffect(onRefresh)
     Scaffold(
         topBar = {
             TopAppBar(

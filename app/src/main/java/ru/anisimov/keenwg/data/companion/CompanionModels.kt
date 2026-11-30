@@ -59,6 +59,23 @@ data class CompanionHealth(
 )
 
 @Serializable
+data class RouterControlHealth(
+    @SerialName("schema_version") val schemaVersion: Int,
+    val status: String,
+    @SerialName("last_success_at") val lastSuccessAt: Long,
+    @SerialName("retry_at") val retryAt: Long,
+    val events: List<RouterControlEvent> = emptyList(),
+)
+
+@Serializable
+data class RouterControlEvent(
+    val at: Long,
+    val kind: String,
+    @SerialName("duration_ms") val durationMs: Long,
+    val result: String,
+)
+
+@Serializable
 data class PairedDevice(
     val id: String,
     val label: String,

@@ -1,10 +1,12 @@
 package ru.anisimov.keenwg.ui.connections
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -42,6 +44,101 @@ class ConnectionsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     @Before fun setup() = Dispatchers.setMain(dispatcher)
     @After fun teardown() = Dispatchers.resetMain()
+
+    @Test fun `uncertain activation is not displayed as verified success`() = runTest(dispatcher) {
+        val gateway = FakeCatalogGateway().apply { activationResult = "uncertain" }
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        advanceUntilIdle()
+        vm.testNode("node-nl-2")
+        advanceUntilIdle()
+        vm.requestActivation("node-nl-2")
+        vm.confirmActivation()
+        advanceUntilIdle()
+        assertEquals(1, gateway.activateCalls)
+        assertTrue(vm.state.value.stale)
+        assertTrue(vm.state.value.tests.isEmpty())
+        assertEquals(ConnectionNotice.ResultUnconfirmed, vm.state.value.notice)
+    }
+
+    @Test fun `repeated refreshes share one in flight catalog read`() = runTest(dispatcher) {
+        val release = CompletableDeferred<Unit>()
+        val gateway = FakeCatalogGateway().apply { beforeSnapshot = { release.await() } }
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        runCurrent()
+        repeat(20) { vm.loadCatalog() }
+        runCurrent()
+        assertEquals(1, gateway.snapshotCalls)
+        release.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.stale)
+    }
+
+    @Test fun `network return replaces old read without leaving a false failure`() = runTest(dispatcher) {
+        val release = CompletableDeferred<Unit>()
+        val gateway = FakeCatalogGateway().apply { beforeSnapshot = { release.await() } }
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        runCurrent()
+        gateway.beforeSnapshot = {}
+        vm.reconnect()
+        advanceUntilIdle()
+        assertEquals(2, gateway.snapshotCalls)
+        assertFalse(vm.state.value.loading)
+        assertFalse(vm.state.value.stale)
+        assertNull(vm.state.value.loadError)
+    }
+
+    @Test fun `offline refresh keeps last list explicitly stale and blocks activation`() = runTest(dispatcher) {
+        val gateway = FakeCatalogGateway()
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        advanceUntilIdle()
+        vm.testNode("node-nl-2")
+        advanceUntilIdle()
+        gateway.snapshotFailure = IllegalStateException("connection lost")
+        vm.loadCatalog()
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.catalog)
+        assertTrue(vm.state.value.stale)
+        assertEquals(CatalogErrorCode.UNAVAILABLE, vm.state.value.loadError)
+        vm.requestActivation("node-nl-2")
+        assertNull(vm.state.value.pendingActivation)
+        gateway.snapshotFailure = null
+        vm.loadCatalog()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.stale)
+    }
+
+    @Test fun `refresh waits for activation and cannot overwrite it with earlier state`() = runTest(dispatcher) {
+        val gateway = FakeCatalogGateway()
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        advanceUntilIdle()
+        vm.testNode("node-nl-2")
+        advanceUntilIdle()
+        vm.requestActivation("node-nl-2")
+        val release = CompletableDeferred<Unit>()
+        gateway.beforeActivation = { release.await() }
+        vm.confirmActivation()
+        runCurrent()
+        vm.loadCatalog()
+        runCurrent()
+        assertEquals(1, gateway.snapshotCalls)
+        release.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, gateway.snapshotCalls)
+        assertEquals(listOf("node-nl-2"), vm.state.value.catalog!!.nodes.filter { it.active }.map { it.id })
+        assertFalse(vm.state.value.stale)
+    }
+
+    @Test fun `lower server version never replaces a newer confirmed catalog`() = runTest(dispatcher) {
+        val gateway = FakeCatalogGateway()
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        advanceUntilIdle()
+        val version = vm.state.value.catalog!!.stateVersion
+        gateway.catalog = gateway.catalog.copy(stateVersion = version - 1u)
+        vm.loadCatalog()
+        advanceUntilIdle()
+        assertEquals(version, vm.state.value.catalog!!.stateVersion)
+        assertTrue(vm.state.value.stale)
+    }
 
     @Test fun `initial load reads catalog without refreshing sources`() = runTest(dispatcher) {
         val gateway = FakeCatalogGateway()
@@ -227,6 +324,9 @@ class ConnectionsViewModelTest {
 }
 
 private class FakeCatalogGateway : CatalogGateway {
+    var activationResult = "committed"
+    var beforeSnapshot: suspend () -> Unit = {}
+    var beforeActivation: suspend () -> Unit = {}
     var snapshotCalls = 0
     var snapshotFailure: RuntimeException? = null
     var refreshCalls = 0
@@ -234,9 +334,10 @@ private class FakeCatalogGateway : CatalogGateway {
     var saveCalls = 0
     var lastSavedDraft: CatalogSourceDraft? = null
     var refreshError: String? = null
-    private var catalog = document()
+    var catalog = document()
     override suspend fun snapshot(profile: RouterProfile, token: String): CatalogDocument {
         snapshotCalls++
+        beforeSnapshot()
         snapshotFailure?.let { throw it }
         return catalog
     }
@@ -254,8 +355,9 @@ private class FakeCatalogGateway : CatalogGateway {
         CatalogOperation(1, "committed", catalog, CatalogNodeTest(nodeId, true, 42, observedAt = "2026-08-09T00:00:00Z"))
     override suspend fun activateNode(profile: RouterProfile, token: String, stateVersion: ULong, key: String, nodeId: String): CatalogOperation {
         activateCalls++
+        beforeActivation()
         catalog = catalog.copy(stateVersion = catalog.stateVersion + 1u, nodes = catalog.nodes.map { it.copy(active = it.id == nodeId) })
-        return CatalogOperation(1, "committed", catalog)
+        return CatalogOperation(1, activationResult, catalog)
     }
     override suspend fun createGroup(profile: RouterProfile, token: String, stateVersion: ULong, key: String, label: String) = error("unused")
     override suspend fun saveSource(profile: RouterProfile, token: String, stateVersion: ULong, key: String, draft: CatalogSourceDraft, source: ByteArray): CatalogOperation {

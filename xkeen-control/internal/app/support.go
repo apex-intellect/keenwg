@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/model"
+	"github.com/apex-intellect/keenwg/xkeen-control/internal/routerlocal"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/support"
 )
 
@@ -18,9 +20,10 @@ type supportBuilder interface {
 }
 
 type supportReporter struct {
-	store   supportStateStore
-	version string
-	builder supportBuilder
+	store        supportStateStore
+	version      string
+	builder      supportBuilder
+	routerHealth func() routerlocal.ControlHealth
 }
 
 func newSupportReporter(store supportStateStore, version string, builder supportBuilder) *supportReporter {
@@ -42,6 +45,17 @@ func (r *supportReporter) SupportReport(ctx context.Context) (support.Bundle, er
 	input := support.Input{
 		Version: r.version, StateVersion: controller.StateVersion, Active: controller.Active != nil,
 		NodeCount: len(subscription.Nodes), Notes: supportTimestamps(subscription, controller),
+	}
+	if r.routerHealth != nil {
+		health := r.routerHealth()
+		input.Notes = append(input.Notes, fmt.Sprintf("router_control=%s last_success_at=%d retry_at=%d", health.Status, health.LastSuccessAt, health.RetryAt))
+		events := health.Events
+		if len(events) > 6 {
+			events = events[len(events)-6:]
+		}
+		for _, event := range events {
+			input.Notes = append(input.Notes, fmt.Sprintf("router_command at=%d kind=%s result=%s duration_ms=%d", event.At, event.Kind, event.Result, event.DurationMS))
+		}
 	}
 	if controller.Active != nil {
 		for _, node := range subscription.Nodes {

@@ -21,6 +21,7 @@ enum class SubscriptionLinkError { INVALID_LINK, PERMISSION_DENIED, UNAVAILABLE,
 
 data class ConnectionsUiState(
     val loading: Boolean = true,
+    val stale: Boolean = true,
     val setupRequired: Boolean = false,
     val loadError: CatalogErrorCode? = null,
     val catalog: CatalogDocument? = null,

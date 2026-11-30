@@ -433,6 +433,31 @@ func (s *Store) ReplaceAdapterProjection(
 				}
 			}
 		}
+		// Owned VLESS nodes and the XKeen subscription share one runtime.
+		// The reverse transition of CommitOwnedActivation must also clear the
+		// previous selection. Other adapters (e.g. WireGuard) are independent.
+		if adapterID == "xkeen" {
+			activeCount := 0
+			for _, node := range nodes {
+				if node.Active {
+					activeCount++
+				}
+			}
+			if activeCount > 1 {
+				return ErrInvalid
+			}
+			if activeCount == 1 {
+				ownedSources := make(map[string]bool)
+				for _, source := range keptSources {
+					ownedSources[source.ID] = source.AdapterID == "catalog"
+				}
+				for index := range keptNodes {
+					if ownedSources[keptNodes[index].SourceID] {
+						keptNodes[index].Active = false
+					}
+				}
+			}
+		}
 		next.Sources = append(keptSources, cloneSources(sources)...)
 		next.Nodes = append(keptNodes, cloneNodes(nodes)...)
 		return nil

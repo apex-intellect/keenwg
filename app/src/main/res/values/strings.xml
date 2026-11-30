@@ -1,4 +1,8 @@
 <resources>
+    <string name="connections_state_unverified">Connection state is not verified</string>
+    <string name="connections_state_unverified_detail">Showing the last received list. Switching is unavailable until the router confirms its current state.</string>
+    <string name="overview_router_control_unavailable">Companion is available, but router management is not responding. This does not mean that WireGuard or internet access has stopped.</string>
+    <string name="overview_router_control_unverified">Companion is available. Router management has not been checked recently; open Devices or WireGuard to check it.</string>
     <string name="app_name">KeenWG</string>
     <string name="support_title">Diagnostics</string>
     <string name="support_subtitle">Safe report</string>

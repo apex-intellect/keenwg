@@ -41,6 +41,7 @@ type SecureServer struct {
 	support                   SupportReporter
 	backup                    BackupManager
 	routerLocal               RouterLocalService
+	routerHealth              RouterHealthProvider
 	wireGuardHistory          WireGuardHistoryService
 	subscriptionConfiguration SubscriptionConfiguration
 	selfUpdater               SelfUpdater
@@ -111,6 +112,11 @@ func (s *SecureServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		request, principal, ok := s.authenticate(w, r, auth.ScopeViewer)
 		if ok {
 			s.handleCapabilities(w, request, principal)
+		}
+	case r.URL.Path == "/v1/system/router-health" && s.routerHealth != nil:
+		request, _, ok := s.authenticate(w, r, auth.ScopeViewer)
+		if ok {
+			s.handleRouterHealth(w, request)
 		}
 	case r.URL.Path == "/v1/system/update" && s.selfUpdater != nil:
 		required := auth.ScopeViewer

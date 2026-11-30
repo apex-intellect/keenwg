@@ -2,9 +2,11 @@ package ru.anisimov.keenwg.ui.overview
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -20,6 +22,7 @@ import ru.anisimov.keenwg.data.companion.Capability
 import ru.anisimov.keenwg.data.companion.CapabilityAccess
 import ru.anisimov.keenwg.data.companion.CapabilityDocument
 import ru.anisimov.keenwg.data.companion.CompanionClient
+import ru.anisimov.keenwg.data.companion.RouterControlHealth
 import ru.anisimov.keenwg.data.companion.PairedDevice
 import ru.anisimov.keenwg.data.companion.PairingCredential
 import ru.anisimov.keenwg.data.store.ActiveRouterProfile
@@ -34,6 +37,36 @@ class OverviewViewModelTest {
 
     @Before fun setup() = Dispatchers.setMain(dispatcher)
     @After fun teardown() = Dispatchers.resetMain()
+
+    @Test fun `returning network cancels older overview read and clears its loading state`() = runTest(dispatcher) {
+        val profile = profile(companionUrl = "https://router:18779", pin = PIN)
+        val companion = QueueCompanion(ArrayDeque()).apply { gate = CompletableDeferred() }
+        val harness = harness(
+            RouterProfilesState.Ready(listOf(profile), profile.id),
+            active(profile, companionToken = "device-token"), companion,
+        )
+        runCurrent()
+        companion.gate = null
+        harness.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(OverviewHealth.HEALTHY, harness.vm.state.value.health)
+        assertFalse(harness.vm.state.value.loading)
+        assertNull(harness.vm.state.value.messageResource)
+    }
+
+    @Test fun `working companion with unavailable router control is degraded not healthy`() = runTest(dispatcher) {
+        val profile = profile(companionUrl = "https://router:18779", pin = PIN)
+        val companion = QueueCompanion(ArrayDeque()).apply {
+            control = RouterControlHealth(1, "unavailable", 100, 130)
+        }
+        val harness = harness(
+            RouterProfilesState.Ready(listOf(profile), profile.id),
+            active(profile, companionToken = "device-token"), companion,
+        )
+        advanceUntilIdle()
+        assertEquals(OverviewHealth.DEGRADED, harness.vm.state.value.health)
+        assertEquals(ru.anisimov.keenwg.R.string.overview_router_control_unavailable, harness.vm.state.value.messageResource)
+    }
 
     @Test fun `single profile hides selector and exposes only configured direct modules`() = runTest(dispatcher) {
         val profile = profile(host = "192.168.1.1", wireGuardConfigured = true)
@@ -178,7 +211,11 @@ class OverviewViewModelTest {
     private data class Harness(val vm: OverviewViewModel)
 
     private class QueueCompanion(private val responses: ArrayDeque<Any>) : CompanionClient {
+        var gate: CompletableDeferred<Unit>? = null
+        var control: RouterControlHealth? = null
+        override suspend fun routerHealth(profile: RouterProfile, deviceToken: String) = control
         override suspend fun capabilities(profile: RouterProfile, deviceToken: String): CapabilityDocument {
+            gate?.await()
             val response = responses.removeFirstOrNull() ?: return CapabilityDocument(capabilities = emptyList())
             if (response is Throwable) throw response
             return response as CapabilityDocument

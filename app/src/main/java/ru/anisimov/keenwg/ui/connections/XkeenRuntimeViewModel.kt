@@ -55,6 +55,14 @@ class XkeenRuntimeViewModel(
         }
     }
 
+    fun reconnect() {
+        if (mutableState.value.changing || mutableState.value.confirmStop) return
+        generation++
+        operation?.cancel()
+        mutableState.value = mutableState.value.copy(loading = false)
+        refresh()
+    }
+
     fun refresh() {
         val target = endpoint ?: return
         if (mutableState.value.busy || mutableState.value.confirmStop) return

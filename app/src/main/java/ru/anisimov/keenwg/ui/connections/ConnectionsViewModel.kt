@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.util.UUID
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ru.anisimov.keenwg.data.ServiceLocator
 import ru.anisimov.keenwg.data.catalog.CatalogException
+import ru.anisimov.keenwg.data.catalog.CatalogDocument
 import ru.anisimov.keenwg.data.catalog.CatalogErrorCode
 import ru.anisimov.keenwg.data.catalog.CatalogGateway
 import ru.anisimov.keenwg.data.catalog.CatalogOperation
@@ -42,46 +47,74 @@ class ConnectionsViewModel(
     private val _state = MutableStateFlow(ConnectionsUiState())
     val state: StateFlow<ConnectionsUiState> = _state.asStateFlow()
 
+    // Reads and mutations share one lane. A refresh must never overwrite the
+    // confirmed result of a newer activation, nor run alongside a mutation.
+    private val catalogMutex = Mutex()
+    private var loadJob: Job? = null
+    private var loadedProfile: ActiveRouterProfile? = null
+
+    private fun launch(block: suspend CoroutineScope.() -> Unit): Job = viewModelScope.launch {
+        catalogMutex.withLock { block() }
+    }
+
     init { loadCatalog() }
 
-    fun loadCatalog(): Job = viewModelScope.launch {
-        val active = activeProfile.first()
-        if (active == null || active.profile.companionUrl.isBlank() || active.secrets.companionToken.isBlank()) {
-            _state.value = ConnectionsUiState(loading = false, setupRequired = true)
-            return@launch
-        }
-        _state.value = _state.value.copy(loading = true, loadError = null, messageResource = null, notice = null)
-        runCatching { gateway.snapshot(active.profile, active.secrets.companionToken) }
-            .onSuccess { catalog ->
-                val selected = _state.value.selectedGroupId?.takeIf { id -> catalog.groups.any { it.id == id } }
-                val source = catalog.sources.firstOrNull { it.id == XKEEN_SUBSCRIPTION_SOURCE_ID }
-                val configuration = if (source == null) {
-                    emptyMap()
-                } else {
-                    runCatching {
-                        sourceConfigurations.status(
-                            active.profile,
-                            active.secrets.companionToken,
-                            XKEEN_SUBSCRIPTION_SOURCE_ID,
-                        )
-                    }.getOrNull()?.let { mapOf(XKEEN_SUBSCRIPTION_SOURCE_ID to it) }.orEmpty()
+    fun reconnect() {
+        // Cancel only the read, never an in-flight mutation whose outcome is
+        // unknown. The replacement waits for that mutation in the shared lane.
+        loadJob?.cancel()
+        loadJob = null
+        loadCatalog()
+    }
+
+    fun loadCatalog(): Job {
+        loadJob?.takeIf { it.isActive }?.let { return it }
+        return launch {
+            val active = activeProfile.first()
+            if (active != loadedProfile) {
+                loadedProfile = active
+                _state.value = ConnectionsUiState()
+            }
+            if (active == null || active.profile.companionUrl.isBlank() || active.secrets.companionToken.isBlank()) {
+                _state.value = ConnectionsUiState(loading = false, setupRequired = true)
+                return@launch
+            }
+            _state.value = _state.value.copy(loading = true, stale = true, loadError = null, messageResource = null, notice = null)
+            runCatching { gateway.snapshot(active.profile, active.secrets.companionToken) }
+                .onSuccess { catalog ->
+                    val selected = _state.value.selectedGroupId?.takeIf { id -> catalog.groups.any { it.id == id } }
+                    val source = catalog.sources.firstOrNull { it.id == XKEEN_SUBSCRIPTION_SOURCE_ID }
+                    val configuration = if (source == null) {
+                        emptyMap()
+                    } else {
+                        runCatching {
+                            sourceConfigurations.status(
+                                active.profile,
+                                active.secrets.companionToken,
+                                XKEEN_SUBSCRIPTION_SOURCE_ID,
+                            )
+                        }.onFailure { if (it is CancellationException) throw it }
+                            .getOrNull()?.let { mapOf(XKEEN_SUBSCRIPTION_SOURCE_ID to it) }.orEmpty()
+                    }
+                    acceptCatalog(catalog)
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        loadError = null,
+                        selectedGroupId = selected,
+                        sourceConfiguration = configuration,
+                    )
                 }
-                _state.value = _state.value.copy(
-                    loading = false,
-                    loadError = null,
-                    catalog = catalog,
-                    selectedGroupId = selected,
-                    sourceConfiguration = configuration,
-                )
-            }
-            .onFailure { failure ->
-                _state.value = _state.value.copy(
-                    loading = false,
-                    loadError = (failure as? CatalogException)?.code,
-                    messageResource = null,
-                    notice = null,
-                )
-            }
+                .onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        stale = true,
+                        loadError = (failure as? CatalogException)?.code ?: CatalogErrorCode.UNAVAILABLE,
+                        messageResource = null,
+                        notice = null,
+                    )
+                }
+        }.also { loadJob = it }
     }
 
     fun selectGroup(id: String?) { _state.value = _state.value.copy(selectedGroupId = id) }
@@ -108,7 +141,7 @@ class ConnectionsViewModel(
         _state.value = _state.value.copy(pendingImport = null)
     }
 
-    fun saveImport(label: String, groupId: String): Job = viewModelScope.launch {
+    fun saveImport(label: String, groupId: String): Job = launch {
         val pending = _state.value.pendingImport ?: return@launch
         val catalog = _state.value.catalog ?: return@launch
         if (catalog.groups.none { it.id == groupId }) {
@@ -136,7 +169,8 @@ class ConnectionsViewModel(
                 ?.firstOrNull { it.id !in previousSourceIds }
                 ?.id
                 ?.let { refreshSourceNow(it, announceSuccess = false) }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
             _state.value = _state.value.copy(pendingImport = null, messageResource = R.string.connections_message_save_source_failed)
         } finally {
             source.fill(0)
@@ -155,10 +189,10 @@ class ConnectionsViewModel(
             )
             return viewModelScope.launch { }
         }
-        return viewModelScope.launch { refreshSourceNow(sourceId) }
+        return launch { refreshSourceNow(sourceId) }
     }
 
-    fun deleteSource(sourceId: String): Job = viewModelScope.launch {
+    fun deleteSource(sourceId: String): Job = launch {
         val current = _state.value
         val catalog = current.catalog ?: return@launch
         val source = catalog.sources.firstOrNull { it.id == sourceId } ?: return@launch
@@ -178,7 +212,8 @@ class ConnectionsViewModel(
                 keyFactory(),
                 sourceId,
             ))
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
             reconcile(R.string.connections_message_delete_source_failed, ConnectionNotice.ActionFailed)
         } finally {
             _state.value = _state.value.copy(
@@ -207,7 +242,7 @@ class ConnectionsViewModel(
         )
     }
 
-    fun saveSubscriptionLink(value: ByteArray): Job = viewModelScope.launch {
+    fun saveSubscriptionLink(value: ByteArray): Job = launch {
         val sourceId = _state.value.editingSubscriptionSourceId
         try {
             if (sourceId != XKEEN_SUBSCRIPTION_SOURCE_ID ||
@@ -230,6 +265,7 @@ class ConnectionsViewModel(
             setSourceAction(sourceId, null)
             refreshSourceNow(sourceId)
         } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
             _state.value = _state.value.copy(
                 subscriptionLinkError = subscriptionLinkError(failure),
                 editingSubscriptionSourceId = sourceId,
@@ -242,7 +278,7 @@ class ConnectionsViewModel(
         }
     }
 
-    fun testNode(nodeId: String): Job = viewModelScope.launch {
+    fun testNode(nodeId: String): Job = launch {
         val current = _state.value
         val catalog = current.catalog ?: return@launch
         val node = catalog.nodes.firstOrNull { it.id == nodeId && it.testable } ?: return@launch
@@ -251,13 +287,15 @@ class ConnectionsViewModel(
         _state.value = current.copy(busyNodes = current.busyNodes + nodeId, messageResource = null)
         try {
             val operation = gateway.testNode(active.profile, active.secrets.companionToken, catalog.stateVersion, keyFactory(), nodeId)
-            val nextCatalog = operation.catalog ?: catalog
+            operation.catalog?.let(::acceptCatalog)
+            val nextCatalog = _state.value.catalog ?: catalog
             val test = operation.test
             val tests = if (test != null && test.nodeId == nodeId) {
                 _state.value.tests + (nodeId to TestedNode(test, nextCatalog.stateVersion, nowMillis()))
             } else _state.value.tests
-            _state.value = _state.value.copy(catalog = nextCatalog, tests = tests, messageResource = null, notice = null)
-        } catch (_: Exception) {
+            _state.value = _state.value.copy(tests = tests, messageResource = null, notice = null)
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
             reconcile(R.string.connections_message_test_failed)
         }
         _state.value = _state.value.copy(busyNodes = _state.value.busyNodes - nodeId)
@@ -265,6 +303,7 @@ class ConnectionsViewModel(
 
     fun requestActivation(nodeId: String) {
         val current = _state.value
+        if (current.loading || current.stale) return
         val catalog = current.catalog ?: return
         val node = catalog.nodes.firstOrNull { it.id == nodeId && it.activatable && !it.active } ?: return
         val test = current.tests[nodeId]
@@ -276,15 +315,24 @@ class ConnectionsViewModel(
 
     fun dismissActivation() { _state.value = _state.value.copy(pendingActivation = null) }
 
-    fun confirmActivation(): Job = viewModelScope.launch {
+    fun confirmActivation(): Job = launch {
         val current = _state.value
+        if (current.loading || current.stale) return@launch
         val target = current.pendingActivation ?: return@launch
         val catalog = current.catalog ?: return@launch
+        val test = current.tests[target.id]
+        if (test?.result?.reachable != true || test.catalogVersion != catalog.stateVersion ||
+            nowMillis() - test.receivedAtMillis > TEST_TTL_MILLIS
+        ) {
+            _state.value = current.copy(pendingActivation = null, messageResource = R.string.connections_message_test_first)
+            return@launch
+        }
         val active = activeProfile.first() ?: return@launch
         _state.value = current.copy(busyNodes = current.busyNodes + target.id, messageResource = null)
         try {
             applyOperation(gateway.activateNode(active.profile, active.secrets.companionToken, catalog.stateVersion, keyFactory(), target.id))
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
             reconcile(R.string.connections_message_response_lost)
         }
         _state.value = _state.value.copy(pendingActivation = null, busyNodes = _state.value.busyNodes - target.id)
@@ -314,8 +362,8 @@ class ConnectionsViewModel(
         try {
             val operation = call(active, active.secrets.companionToken, catalog.stateVersion)
             if (sourceId == XKEEN_SUBSCRIPTION_SOURCE_ID && operation.error == "subscription_not_configured") {
+                operation.catalog?.let(::acceptCatalog)
                 _state.value = _state.value.copy(
-                    catalog = operation.catalog ?: catalog,
                     sourceConfiguration = _state.value.sourceConfiguration +
                         (sourceId to SourceConfigurationStatus(false)),
                     editingSubscriptionSourceId = sourceId,
@@ -333,7 +381,8 @@ class ConnectionsViewModel(
             val notice = connectionOperationNotice(operation.result, operation.error, serverCount)
                 .takeIf { announceSuccess || it !is ConnectionNotice.SubscriptionUpdated }
             applyOperation(operation, notice)
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
             reconcile(R.string.connections_message_refresh_failed, ConnectionNotice.ActionFailed)
         } finally {
             _state.value = _state.value.copy(
@@ -366,24 +415,39 @@ class ConnectionsViewModel(
     }
 
     private fun applyOperation(operation: CatalogOperation, notice: ConnectionNotice? = null) {
-        val old = _state.value
-        val next = operation.catalog ?: old.catalog
-        _state.value = old.copy(
-            catalog = next,
-            tests = if (next?.stateVersion != old.catalog?.stateVersion) emptyMap() else old.tests,
+        operation.catalog?.let(::acceptCatalog)
+        _state.value = _state.value.copy(
+            stale = _state.value.stale || operation.result == "uncertain",
+            tests = if (operation.result == "uncertain") emptyMap() else _state.value.tests,
             messageResource = null,
-            notice = notice,
+            notice = notice ?: ConnectionNotice.ResultUnconfirmed.takeIf { operation.result == "uncertain" },
         )
     }
 
     private suspend fun reconcile(messageResource: Int, notice: ConnectionNotice? = null) {
         val active = activeProfile.first() ?: return
-        val snapshot = runCatching { gateway.snapshot(active.profile, active.secrets.companionToken) }.getOrNull()
+        val snapshot = runCatching { gateway.snapshot(active.profile, active.secrets.companionToken) }
+            .onFailure { if (it is CancellationException) throw it }.getOrNull()
+        snapshot?.let(::acceptCatalog)
         _state.value = _state.value.copy(
-            catalog = snapshot ?: _state.value.catalog,
+            stale = snapshot == null || _state.value.stale,
             tests = emptyMap(),
             messageResource = messageResource.takeIf { notice == null },
             notice = notice,
+        )
+    }
+
+    private fun acceptCatalog(catalog: CatalogDocument) {
+        val old = _state.value
+        if (old.catalog != null && catalog.stateVersion < old.catalog.stateVersion) {
+            _state.value = old.copy(stale = true, tests = emptyMap())
+            return
+        }
+        _state.value = old.copy(
+            catalog = catalog,
+            stale = false,
+            loadError = null,
+            tests = if (catalog.stateVersion != old.catalog?.stateVersion) emptyMap() else old.tests,
         )
     }
 

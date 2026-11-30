@@ -12,6 +12,7 @@ import ru.anisimov.keenwg.domain.model.RouterProfile
 interface CompanionClient {
     suspend fun exchange(profile: RouterProfile, offerId: String, secret: String, label: String): PairingCredential
     suspend fun health(profile: RouterProfile): CompanionHealth = error("Health is not implemented")
+    suspend fun routerHealth(profile: RouterProfile, deviceToken: String): RouterControlHealth? = null
     suspend fun capabilities(profile: RouterProfile, deviceToken: String): CapabilityDocument
     suspend fun devices(profile: RouterProfile, deviceToken: String): List<PairedDevice>
     suspend fun createOffer(profile: RouterProfile, deviceToken: String, scope: DeviceScope): PairingOffer = error("Pairing offers are not implemented")
@@ -58,6 +59,22 @@ class HttpCompanionClient(
             }
         }
     }
+
+    override suspend fun routerHealth(profile: RouterProfile, deviceToken: String): RouterControlHealth? =
+        withContext(Dispatchers.IO) {
+            try {
+                decode<RouterControlHealth>(execute(profile, "/v1/system/router-health", token = requireField(deviceToken)))
+                    .also {
+                        requireSchema(it.schemaVersion)
+                        if (it.status !in setOf("ok", "unknown", "stale", "unavailable")) {
+                            throw CompanionException(CompanionErrorCode.PROTOCOL)
+                        }
+                    }
+            } catch (failure: CompanionException) {
+                // Older Companion releases do not expose control-plane health.
+                if (failure.code == CompanionErrorCode.NOT_FOUND) null else throw failure
+            }
+        }
 
     override suspend fun devices(profile: RouterProfile, deviceToken: String): List<PairedDevice> = withContext(Dispatchers.IO) {
         val document = decode<DeviceDocument>(

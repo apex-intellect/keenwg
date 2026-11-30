@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.anisimov.keenwg.data.ServiceLocator
@@ -44,18 +46,22 @@ class OverviewViewModel(
     private val _state = MutableStateFlow(OverviewState())
     val state: StateFlow<OverviewState> = _state.asStateFlow()
     private var current: Pair<RouterProfilesState, ActiveRouterProfile?>? = null
+    private var refreshJob: Job? = null
 
     init {
         viewModelScope.launch {
-            combine(profilesFlow, activeProfileFlow, ::Pair).collectLatest { snapshot ->
+            combine(profilesFlow, activeProfileFlow, ::Pair).collect { snapshot ->
                 current = snapshot
-                load(snapshot.first, snapshot.second)
+                refresh()
             }
         }
     }
 
-    fun refresh(): Job = viewModelScope.launch {
-        current?.let { (profiles, active) -> load(profiles, active) }
+    fun refresh(): Job {
+        refreshJob?.cancel()
+        return viewModelScope.launch {
+            current?.let { (profiles, active) -> load(profiles, active) }
+        }.also { refreshJob = it }
     }
 
     fun selectProfile(id: String): Job = viewModelScope.launch(dispatcher) {
@@ -119,6 +125,7 @@ class OverviewViewModel(
         var nodeUnavailable = false
         if (companionComplete) {
             activeNode = runCatching { xkeenNode(active.requireCompanionEndpoint()) }.getOrElse {
+                if (it is CancellationException) throw it
                 nodeUnavailable = true
                 null
             }
@@ -136,16 +143,26 @@ class OverviewViewModel(
 
         try {
             val companionDocument = companion.capabilities(selected, active.secrets.companionToken)
+            val control = companion.routerHealth(selected, active.secrets.companionToken)
+            val controlUnverified = control != null && control.status != "ok"
             val merged = registry.resolve(selected, active.secrets, companionDocument)
+            currentCoroutineContext().ensureActive()
             _state.value = _state.value.copy(
                 loading = false,
-                health = OverviewHealth.HEALTHY,
+                health = if (controlUnverified) OverviewHealth.DEGRADED else OverviewHealth.HEALTHY,
                 capabilities = merged,
                 destinations = visibleTopLevelDestinations(merged, locked = false),
                 activeXkeenNode = activeNode,
-                messageResource = if (nodeUnavailable) R.string.overview_message_xkeen_unavailable else null,
+                messageResource = when {
+                    control?.status == "unavailable" -> R.string.overview_router_control_unavailable
+                    controlUnverified -> R.string.overview_router_control_unverified
+                    nodeUnavailable -> R.string.overview_message_xkeen_unavailable
+                    else -> null
+                },
             )
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
+            currentCoroutineContext().ensureActive()
             _state.value = _state.value.copy(
                 loading = false,
                 health = OverviewHealth.DEGRADED,

@@ -33,8 +33,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import ru.anisimov.keenwg.ui.components.NetworkRefreshEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.anisimov.keenwg.R
@@ -46,7 +45,7 @@ fun XkeenRuntimePanel(
     viewModel: XkeenRuntimeViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    NetworkRefreshEffect { viewModel.reconnect() }
     XkeenRuntimeCard(state, viewModel::requestEnabled, viewModel::refresh, modifier)
     if (state.confirmStop) XkeenStopConfirmation(viewModel::confirmStop, viewModel::cancelStop)
 }

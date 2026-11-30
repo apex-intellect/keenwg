@@ -13,6 +13,20 @@ import ru.anisimov.keenwg.domain.model.RouterProfile
 import java.net.InetAddress
 
 class CompanionClientTest {
+    @Test fun `router health is authenticated and older companion stays compatible`() = runTest {
+        val fixture = tlsServer(
+            MockResponse().setBody("""{"schema_version":1,"status":"unavailable","last_success_at":100,"retry_at":130,"events":[{"at":120,"kind":"interfaces_read","duration_ms":2000,"result":"timeout"}]}"""),
+            MockResponse().setResponseCode(404).setBody("""{"error":{"code":"not_found"}}"""),
+        )
+        val client = HttpCompanionClient()
+        assertEquals("unavailable", client.routerHealth(fixture.profile, "device-token")!!.status)
+        fixture.server.takeRequest().also {
+            assertEquals("/v1/system/router-health", it.path)
+            assertEquals("Bearer device-token", it.getHeader("Authorization"))
+        }
+        assertNull(client.routerHealth(fixture.profile, "device-token"))
+        fixture.close()
+    }
     @Test fun `pairing omits bearer while protected calls use selected device token`() = runTest {
         val fixture = tlsServer(
             MockResponse().setBody("""{"schema_version":1,"device_id":"phone-1","scope":"owner","token":"new-token"}"""),
