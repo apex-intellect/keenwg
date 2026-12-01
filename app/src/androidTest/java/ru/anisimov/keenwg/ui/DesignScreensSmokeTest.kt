@@ -2,13 +2,17 @@ package ru.anisimov.keenwg.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -57,6 +61,27 @@ class DesignScreensSmokeTest {
 
     @Before fun initialize() { ServiceLocator.init(context) }
 
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Test fun largeToolbarKeepsItsSubtitleInsideTheHeader() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                KeenWgTheme {
+                    ru.anisimov.keenwg.ui.components.KeenTopAppBar(
+                        modifier = Modifier.testTag("large-header"),
+                        title = { Column {
+                            Text("Remote access")
+                            Text("Phones and devices", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                        } },
+                    )
+                }
+            }
+        }
+        val header = compose.onNodeWithTag("large-header").fetchSemanticsNode().boundsInRoot
+        val subtitle = compose.onNodeWithText("Phones and devices").fetchSemanticsNode().boundsInRoot
+        assertTrue("Large text must stay inside the toolbar", subtitle.bottom <= header.bottom)
+    }
+
     @Test fun largeNavigationKeepsEveryDestinationSelectable() {
         val selected = mutableStateOf(TopLevelDestination.OVERVIEW)
         compose.setContent {
@@ -99,7 +124,7 @@ class DesignScreensSmokeTest {
                                     "overview" -> OverviewScreen(state, {}, {}, {}, {})
                                     "connections" -> ConnectionsScreen({})
                                     "rules" -> NetworkScreen()
-                                    "access" -> PeerListScreen({}, {}, {}, writable = false)
+                                    "access" -> PeerListScreen({}, {}, {}, writable = true)
                                     "system" -> SystemScreen(state, {}, {}, {}, {}, {}, {})
                                     "connection" -> RouterConnectionScreen(state, {}, {}, {}, {})
                                     "companion" -> CompanionUpdateScreen({}, {}, {})
@@ -133,6 +158,19 @@ class DesignScreensSmokeTest {
                     val button = action.fetchSemanticsNode().boundsInRoot
                     val island = compose.onNodeWithTag("floating-navigation").fetchSemanticsNode().boundsInRoot
                     assertTrue("Setup action must clear the floating menu in every layout", button.bottom <= island.top)
+                }
+                if (name == "access") {
+                    val action = compose.onNodeWithContentDescription(context.getString(R.string.ui_peerlistscreen_d820ccbe3d))
+                    action.assertIsDisplayed()
+                    val island = compose.onNodeWithTag("floating-navigation").fetchSemanticsNode().boundsInRoot
+                    assertTrue("Add device must clear the floating menu", action.fetchSemanticsNode().boundsInRoot.bottom <= island.top)
+                    if (mode == "light") {
+                        val glass = action.captureToImage().toPixelMap()
+                        val top = glass[glass.width / 2, glass.height / 5]
+                        val bottom = glass[glass.width / 2, glass.height * 4 / 5]
+                        assertTrue("Empty backdrop must not leave a dark inner plate",
+                            kotlin.math.abs(top.red - bottom.red) < .06f)
+                    }
                 }
             }
         }

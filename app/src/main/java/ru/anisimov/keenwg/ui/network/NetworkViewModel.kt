@@ -119,8 +119,9 @@ class NetworkViewModel(
         try {
             val current = _state.value
             _state.value = current.copy(
-                loading = current.devices.isEmpty() && current.exclusions == null && current.domains == null,
-                refreshing = current.devices.isNotEmpty() || current.exclusions != null || current.domains != null,
+                // A successfully loaded empty list is content too; do not hide it on refresh.
+                loading = current.loading,
+                refreshing = !current.loading,
                 messageResource = null,
                 messageIsError = false,
             )

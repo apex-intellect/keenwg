@@ -61,13 +61,13 @@ internal fun XkeenRuntimeCard(
     val title = stringResource(R.string.xkeen_runtime_title)
     Card(modifier.fillMaxWidth().testTag("xkeen_runtime_card"), shape = ContinuousShape(KeenRadius.card)) {
         Column(Modifier.padding(horizontal = KeenSpacing.item, vertical = KeenScale.dp10), verticalArrangement = Arrangement.spacedBy(KeenSpacing.tight)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KeenSpacing.group)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = KeenSize.touch), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(KeenSpacing.group)) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(
                         stringResource(when {
                             state.changing -> R.string.xkeen_runtime_applying
-                            state.loading -> R.string.xkeen_runtime_checking
+                            state.loading && state.running == null -> R.string.xkeen_runtime_checking
                             state.running == true -> R.string.xkeen_runtime_running
                             state.running == false -> R.string.xkeen_runtime_stopped
                             else -> R.string.xkeen_runtime_unknown
@@ -76,12 +76,24 @@ internal fun XkeenRuntimeCard(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                if (state.busy) CircularProgressIndicator(Modifier.size(KeenSpacing.section), strokeWidth = KeenScale.dp2)
+                androidx.compose.foundation.layout.Box(Modifier.size(KeenSpacing.section), contentAlignment = Alignment.Center) {
+                    if (state.busy) CircularProgressIndicator(Modifier.size(KeenSpacing.section), strokeWidth = KeenScale.dp2)
+                }
                 // Unknown status is not presented as a false/off switch.
                 if (state.running != null) Switch(
                     checked = state.running,
                     onCheckedChange = onEnabledChange,
                     enabled = state.controlEnabled,
+                    colors = if (state.loading && state.canControl && state.error == null) {
+                        androidx.compose.material3.SwitchDefaults.colors(
+                            disabledCheckedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            disabledCheckedTrackColor = MaterialTheme.colorScheme.primary,
+                            disabledCheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                            disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            disabledUncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            disabledUncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                        )
+                    } else androidx.compose.material3.SwitchDefaults.colors(),
                     modifier = Modifier.heightIn(min = KeenSize.touch).testTag("xkeen_runtime_switch")
                         .semantics { contentDescription = title },
                 )
@@ -96,7 +108,7 @@ internal fun XkeenRuntimeCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            ) else if (!state.busy && state.running != null && !state.canControl) Text(
+            ) else if (state.running != null && !state.canControl) Text(
                 stringResource(R.string.xkeen_runtime_owner_only),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

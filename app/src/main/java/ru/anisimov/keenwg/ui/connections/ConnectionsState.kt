@@ -37,4 +37,6 @@ data class ConnectionsUiState(
     val subscriptionLinkError: SubscriptionLinkError? = null,
     val messageResource: Int? = null,
     val notice: ConnectionNotice? = null,
-)
+) {
+    val showStaleWarning: Boolean get() = catalog != null && stale && (!loading || loadError != null)
+}

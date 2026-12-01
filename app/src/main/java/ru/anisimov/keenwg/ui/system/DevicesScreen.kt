@@ -96,9 +96,9 @@ fun DevicesScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { vm.refresh() }, enabled = !state.loading && !state.busy) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.ui_devicesscreen_603e460bf5))
-                    }
+                    ru.anisimov.keenwg.ui.components.KeenRefreshAction(
+                        { vm.refresh() }, state.loading, stringResource(R.string.ui_devicesscreen_603e460bf5), !state.busy,
+                    )
                 },
             )
         },
@@ -113,7 +113,7 @@ fun DevicesScreen(
                 item { StatusNotice(stringResource(R.string.ui_devicesscreen_87f1858048), detail = stringResource(errorResource), isError = true) }
             }
             state.messageResource?.let { messageResource -> item { StatusNotice(stringResource(messageResource)) } }
-            if (state.loading) {
+            if (state.loading && state.companionVersion.isBlank()) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(KeenScale.dp32), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
@@ -128,12 +128,12 @@ fun DevicesScreen(
                         Text("${state.devices.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                items(state.devices, key = DeviceItem::id) { device -> DeviceCard(device, state.access == CapabilityAccess.WRITE && !state.busy, vm::requestRevoke) }
+                items(state.devices, key = DeviceItem::id) { device -> DeviceCard(device, state.access == CapabilityAccess.WRITE && !state.busy && !state.loading, vm::requestRevoke) }
                 if (state.access == CapabilityAccess.WRITE) {
                     item {
                         Button(
                             onClick = vm::createViewerOffer,
-                            enabled = !state.busy && state.offer == null,
+                            enabled = !state.busy && !state.loading && state.offer == null,
                             modifier = Modifier.fillMaxWidth().height(KeenScale.dp54),
                             shape = ContinuousShape(KeenRadius.card),
                         ) {

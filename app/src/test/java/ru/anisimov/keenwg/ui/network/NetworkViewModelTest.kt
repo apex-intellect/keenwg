@@ -1,6 +1,7 @@
 package ru.anisimov.keenwg.ui.network
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,6 +48,30 @@ class NetworkViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     @Before fun setup() = Dispatchers.setMain(dispatcher)
     @After fun teardown() = Dispatchers.resetMain()
+
+    @Test fun `refresh keeps a confirmed empty list visible`() = runTest(dispatcher) {
+        var gate: CompletableDeferred<Unit>? = null
+        val gateway = object : NetworkGateway {
+            override suspend fun load(settings: ServerSettings): List<NetworkDevice> {
+                gate?.await()
+                return emptyList()
+            }
+            override suspend fun setStaticReservation(settings: ServerSettings, mac: String, ip: String) = Unit
+            override suspend fun removeStaticReservation(settings: ServerSettings, mac: String) = Unit
+        }
+        val vm = NetworkViewModel(flowOf(ServerSettings()), gateway)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.loading)
+        gate = CompletableDeferred()
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.loading)
+        assertTrue(vm.state.value.refreshing)
+        assertTrue(vm.state.value.devices.isEmpty())
+        gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.refreshing)
+    }
 
     @Test fun `load and confirmed static ip refresh the device`() = runTest(dispatcher) {
         val gateway = FakeGateway()

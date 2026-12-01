@@ -28,7 +28,7 @@ data class XkeenRuntimeUiState(
 ) {
     val busy: Boolean get() = loading || changing
     val controlEnabled: Boolean get() = canControl && running != null && !busy &&
-        error != XkeenRuntimeError.UNSUPPORTED && !confirmStop
+        error == null && !confirmStop
 }
 
 class XkeenRuntimeViewModel(
@@ -77,7 +77,7 @@ class XkeenRuntimeViewModel(
             } catch (failure: CancellationException) {
                 throw failure
             } catch (failure: Exception) {
-                if (generation == currentGeneration) mutableState.value = XkeenRuntimeUiState(
+                if (generation == currentGeneration) mutableState.value = mutableState.value.copy(
                     loading = false, error = failure.runtimeError(),
                 )
             }

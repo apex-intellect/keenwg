@@ -35,6 +35,26 @@ import ru.anisimov.keenwg.ui.theme.KeenWgTheme
 class FloatingNavigationRenderingTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun rimHighlightsTopAndBottomNotTheSides() {
+        compose.setContent {
+            KeenWgTheme(darkTheme = true) {
+                ru.anisimov.keenwg.ui.navigation.KeenBottomIsland(
+                    TopLevelDestination.OVERVIEW, TopLevelDestination.entries, {},
+                )
+            }
+        }
+        val pixels = compose.onNodeWithTag("floating-navigation").captureToImage().toPixelMap()
+        fun brightness(x: Int, y: Int): Float = pixels[x, y].let { (it.red + it.green + it.blue) / 3 }
+        val cx = pixels.width / 2
+        val cy = pixels.height / 2
+        val top = (0..3).maxOf { brightness(cx, it) }
+        val bottom = (1..4).maxOf { brightness(cx, pixels.height - it) }
+        val left = (0..3).maxOf { brightness(it, cy) }
+        val right = (1..4).maxOf { brightness(pixels.width - it, cy) }
+        assertTrue("Top rim must be brighter than the side rims", top > maxOf(left, right) + .1f)
+        assertTrue("Bottom rim must be brighter than the side rims", bottom > maxOf(left, right) + .1f)
+    }
+
     @Test fun backdropBlursTheSourceAndRefreshesWithoutBlurringLabels() {
         val striped = mutableStateOf(true)
         val blue = mutableStateOf(false)

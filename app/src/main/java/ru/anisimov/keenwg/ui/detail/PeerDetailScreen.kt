@@ -174,12 +174,10 @@ fun PeerDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { vm.load(pub); vm.refreshStats(pub) },
-                        enabled = !state.initialLoading && state.operation == null && !safetyCheckInProgress,
-                    ) {
-                        Icon(Icons.Outlined.Refresh, stringResource(R.string.access_refresh_description))
-                    }
+                    ru.anisimov.keenwg.ui.components.KeenRefreshAction(
+                        { vm.load(pub); vm.refreshStats(pub) }, state.initialLoading || state.refreshing,
+                        stringResource(R.string.access_refresh_description), state.operation == null && !safetyCheckInProgress,
+                    )
                 },
             )
         },
@@ -202,7 +200,6 @@ fun PeerDetailScreen(
                 .padding(horizontal = KeenSpacing.screen, vertical = KeenSpacing.group),
                 verticalArrangement = Arrangement.spacedBy(KeenScale.dp14),
             ) {
-                if (state.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (!writable) {
                     StatusNotice(
                         title = stringResource(R.string.access_read_only_title),

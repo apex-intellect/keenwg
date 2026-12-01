@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import ru.anisimov.keenwg.ui.theme.*
 
@@ -103,4 +104,5 @@ fun KeenTopAppBar(
     navigationIcon = navigationIcon,
     actions = actions,
     colors = colors,
+    expandedHeight = TopAppBarDefaults.TopAppBarExpandedHeight * LocalDensity.current.fontScale.coerceAtLeast(1f),
 )

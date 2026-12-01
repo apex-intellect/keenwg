@@ -45,6 +45,7 @@ object KeenLayout {
 }
 
 object KeenGlass {
+    const val disabledContent = 0.38f
     val blurRadius = 14.dp
     val shadow = 6.dp
     val refractionBand = 14.dp

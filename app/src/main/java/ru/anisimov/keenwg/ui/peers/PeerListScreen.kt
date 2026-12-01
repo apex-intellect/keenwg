@@ -1,6 +1,10 @@
 package ru.anisimov.keenwg.ui.peers
 
 import ru.anisimov.keenwg.ui.navigation.LocalKeenBottomClearance
+import ru.anisimov.keenwg.ui.navigation.KeenBackdrop
+import ru.anisimov.keenwg.ui.navigation.keenBackdropSource
+import ru.anisimov.keenwg.ui.components.KeenGlassButton
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
@@ -48,7 +52,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -103,6 +106,8 @@ fun PeerListScreen(
     vm: PeerListViewModel = viewModel(),
 ) {
     val newAccessLabel = stringResource(R.string.ui_peerlistscreen_d820ccbe3d)
+    val contentLayer = rememberGraphicsLayer()
+    val addButtonBackdrop = remember(contentLayer) { KeenBackdrop(contentLayer) }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -141,6 +146,8 @@ fun PeerListScreen(
                             stringResource(R.string.access_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -154,17 +161,17 @@ fun PeerListScreen(
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = LocalKeenBottomClearance.current)) },
         floatingActionButton = {
             if (writable) {
-                ExtendedFloatingActionButton(
+                KeenGlassButton(
+                    label = newAccessLabel,
                     onClick = onAdd,
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                    text = { Text(newAccessLabel) },
                     modifier = Modifier.padding(bottom = LocalKeenBottomClearance.current).semantics { contentDescription = newAccessLabel },
-                    shape = ContinuousShape(KeenRadius.control),
+                    backdrop = addButtonBackdrop,
                 )
             }
         },
     ) { contentPadding ->
-        Box(Modifier.padding(contentPadding).fillMaxSize()) {
+        Box(Modifier.padding(contentPadding).fillMaxSize().keenBackdropSource(addButtonBackdrop)
+            .background(MaterialTheme.colorScheme.background)) {
             when {
                 state.initialLoading -> PeerListSkeleton()
                 state.peers.isEmpty() && state.refreshError != null -> InitialLoadError(
@@ -255,10 +262,9 @@ private fun RouterFreshnessCard(state: PeerListUiState) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (state.refreshing) CircularProgressIndicator(Modifier.size(KeenSpacing.screen), strokeWidth = KeenScale.dp2)
-            }
-            if (state.refreshing) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = KeenScale.dp10))
+                Box(Modifier.size(KeenSpacing.screen), contentAlignment = Alignment.Center) {
+                    if (state.refreshing) CircularProgressIndicator(Modifier.size(KeenSpacing.screen), strokeWidth = KeenScale.dp2)
+                }
             }
         }
     }
@@ -466,7 +472,8 @@ private fun EmptyPeers(writable: Boolean, onAdd: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = KeenScale.dp6),
         )
-        if (writable) Button(onClick = onAdd, modifier = Modifier.padding(top = KeenSpacing.card)) { Text(stringResource(R.string.ui_peerlistscreen_3adaf4bd83)) }
+        if (writable) KeenGlassButton(stringResource(R.string.ui_peerlistscreen_3adaf4bd83), onAdd,
+            modifier = Modifier.padding(top = KeenSpacing.card))
     }
 }
 

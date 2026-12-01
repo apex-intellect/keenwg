@@ -54,6 +54,32 @@ class OverviewViewModelTest {
         assertNull(harness.vm.state.value.messageResource)
     }
 
+    @Test fun `background refresh preserves node capabilities and health until the response`() = runTest(dispatcher) {
+        val profile = profile(companionUrl = "https://router:18779", pin = PIN)
+        val companion = QueueCompanion(ArrayDeque(listOf(
+            CapabilityDocument(capabilities = listOf(capability("connections.xkeen"))),
+            CapabilityDocument(capabilities = listOf(capability("connections.xkeen"))),
+        )))
+        val harness = harness(RouterProfilesState.Ready(listOf(profile), profile.id),
+            active(profile, companionToken = "device-token"), companion, xkeenNode = { "Personal gRPC" })
+        advanceUntilIdle()
+        val before = harness.vm.state.value
+        companion.gate = CompletableDeferred()
+        harness.vm.refresh()
+        runCurrent()
+        val during = harness.vm.state.value
+        assertTrue(during.refreshing)
+        assertFalse(during.loading)
+        assertEquals(before.activeXkeenNode, during.activeXkeenNode)
+        assertEquals(before.capabilities, during.capabilities)
+        assertEquals(before.destinations, during.destinations)
+        assertEquals(before.health, during.health)
+        companion.gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(harness.vm.state.value.refreshing)
+        assertEquals(before, harness.vm.state.value)
+    }
+
     @Test fun `working companion with unavailable router control is degraded not healthy`() = runTest(dispatcher) {
         val profile = profile(companionUrl = "https://router:18779", pin = PIN)
         val companion = QueueCompanion(ArrayDeque()).apply {

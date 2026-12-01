@@ -73,6 +73,29 @@ class ConnectionsViewModelTest {
         assertFalse(vm.state.value.stale)
     }
 
+    @Test fun `ordinary refresh keeps catalog without inserting stale warning but still blocks switching`() = runTest(dispatcher) {
+        val gateway = FakeCatalogGateway()
+        val vm = ConnectionsViewModel(flowOf(activeProfile()), gateway, FakeImportDrafts())
+        advanceUntilIdle()
+        val before = vm.state.value.catalog
+        val release = CompletableDeferred<Unit>()
+        gateway.beforeSnapshot = { release.await() }
+        vm.loadCatalog()
+        runCurrent()
+        assertEquals(before, vm.state.value.catalog)
+        assertTrue(vm.state.value.loading)
+        assertTrue(vm.state.value.stale)
+        assertFalse(vm.state.value.showStaleWarning)
+        vm.requestActivation("node-nl-2")
+        assertNull(vm.state.value.pendingActivation)
+        release.complete(Unit)
+        advanceUntilIdle()
+        gateway.snapshotFailure = IllegalStateException("offline")
+        vm.loadCatalog()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.showStaleWarning)
+    }
+
     @Test fun `network return replaces old read without leaving a false failure`() = runTest(dispatcher) {
         val release = CompletableDeferred<Unit>()
         val gateway = FakeCatalogGateway().apply { beforeSnapshot = { release.await() } }

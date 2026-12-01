@@ -1,10 +1,19 @@
 package ru.anisimov.keenwg.ui
 
 import androidx.navigation.NavHostController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import ru.anisimov.keenwg.ui.navigation.TopLevelDestination
 
 /** One policy for overview shortcuts and the bottom tabs. */
 internal fun NavHostController.openTopLevel(target: TopLevelDestination) {
+    val alreadySelected = when (target) {
+        TopLevelDestination.OVERVIEW -> currentDestination?.hasRoute<OverviewRoute>()
+        TopLevelDestination.CONNECTIONS -> currentDestination?.hasRoute<ConnectionsRoute>()
+        TopLevelDestination.ROUTES -> currentDestination?.hasRoute<RoutesRoute>()
+        TopLevelDestination.ACCESS -> currentDestination?.hasRoute<AccessRoute>()
+        TopLevelDestination.SYSTEM -> currentDestination?.hasRoute<SystemRoute>()
+    }
+    if (alreadySelected == true) return
     val route: Any = when (target) {
         TopLevelDestination.OVERVIEW -> OverviewRoute
         TopLevelDestination.CONNECTIONS -> ConnectionsRoute

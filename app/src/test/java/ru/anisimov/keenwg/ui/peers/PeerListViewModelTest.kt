@@ -48,6 +48,16 @@ class PeerListViewModelTest {
         assertEquals(listOf(peerA, peerB), vm.state.value.peers)
     }
 
+    @Test fun `refresh of confirmed empty list does not replace it with a skeleton`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<List<Peer>>()
+        val vm = viewModel(QueueGateway(mutableListOf({ emptyList() }, { gate.await() })))
+        vm.refresh(); advanceUntilIdle()
+        vm.refresh(); runCurrent()
+        assertFalse(vm.state.value.initialLoading)
+        assertTrue(vm.state.value.refreshing)
+        gate.complete(emptyList()); advanceUntilIdle()
+    }
+
     @Test fun `refresh failure keeps content and records freshness error`() = runTest(dispatcher) {
         val gateway = QueueGateway(mutableListOf({ listOf(peerA) }, { throw IOException("offline") }))
         val vm = viewModel(gateway)

@@ -157,6 +157,21 @@ class XkeenRuntimeViewModelTest {
         assertTrue(vm.state.value.controlEnabled)
     }
 
+    @Test fun `failed background read keeps last value but blocks control`() = runTest(dispatcher) {
+        val gateway = RuntimeFake()
+        val vm = model(gateway)
+        advanceUntilIdle()
+        gateway.getFailure = XkeenRuntimeException(XkeenRuntimeError.UNAVAILABLE)
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(true, vm.state.value.running)
+        assertEquals(XkeenRuntimeError.UNAVAILABLE, vm.state.value.error)
+        assertFalse(vm.state.value.controlEnabled)
+        vm.requestEnabled(false)
+        vm.confirmStop()
+        assertEquals(0, gateway.postCount)
+    }
+
     @Test fun `profile change clears confirmation and cannot stop newly selected router`() = runTest(dispatcher) {
         val profiles = MutableStateFlow<ActiveRouterProfile?>(profile("first"))
         val gateway = RuntimeFake()

@@ -75,7 +75,12 @@ fun NetworkScreen(vm: NetworkViewModel = viewModel()) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.rules_title)) },
-                actions = { IconButton(onClick = vm::refreshVisible, enabled = !state.refreshing && !state.busy && !state.scenarioBusy) { Icon(Icons.Outlined.Refresh, stringResource(R.string.rules_refresh_description)) } },
+                actions = {
+                    ru.anisimov.keenwg.ui.components.KeenRefreshAction(
+                        { vm.refreshVisible() }, state.refreshing || state.loading,
+                        stringResource(R.string.rules_refresh_description), !state.busy && !state.scenarioBusy,
+                    )
+                },
             )
         },
     ) { padding ->
@@ -85,7 +90,6 @@ fun NetworkScreen(vm: NetworkViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(KeenScale.dp10),
         ) {
             item { NetworkSegmentControl(state, vm::selectSegment) }
-            if (state.refreshing || state.loading) item { Row(Modifier.fillMaxWidth().padding(KeenSpacing.group), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(KeenSpacing.section)) } }
             state.messageResource?.let { messageResource ->
                 item {
                     StatusNotice(

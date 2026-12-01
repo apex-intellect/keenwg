@@ -103,6 +103,8 @@ fun BackupScreen(onBack: () -> Unit, vm: BackupViewModel = viewModel()) {
                             stringResource(R.string.backup_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                 },

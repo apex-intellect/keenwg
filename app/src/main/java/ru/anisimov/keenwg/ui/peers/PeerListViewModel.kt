@@ -124,7 +124,7 @@ class PeerListViewModel @JvmOverloads constructor(
     }
 
     private suspend fun refreshLocked(reportFailure: Boolean) {
-        val hadContent = _state.value.peers.isNotEmpty()
+        val hadContent = _state.value.peers.isNotEmpty() || _state.value.lastUpdated != null
         _state.value = _state.value.copy(
             initialLoading = !hadContent,
             refreshing = hadContent,

@@ -79,7 +79,7 @@ class ConnectionsViewModel(
                 _state.value = ConnectionsUiState(loading = false, setupRequired = true)
                 return@launch
             }
-            _state.value = _state.value.copy(loading = true, stale = true, loadError = null, messageResource = null, notice = null)
+            _state.value = _state.value.copy(loading = true, stale = true)
             runCatching { gateway.snapshot(active.profile, active.secrets.companionToken) }
                 .onSuccess { catalog ->
                     val selected = _state.value.selectedGroupId?.takeIf { id -> catalog.groups.any { it.id == id } }

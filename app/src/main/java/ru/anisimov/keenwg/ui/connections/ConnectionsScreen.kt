@@ -127,11 +127,15 @@ fun ConnectionsScreen(
     Scaffold(topBar = {
         TopAppBar(title = {
             Text(stringResource(R.string.ui_connectionsscreen_fe230e6f5b))
+        }, actions = {
+            ru.anisimov.keenwg.ui.components.KeenRefreshAction(
+                { viewModel.loadCatalog() }, state.loading, stringResource(R.string.connections_retry),
+            )
         })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             XkeenRuntimePanel(Modifier.padding(horizontal = KeenSpacing.screen, vertical = KeenSpacing.group))
-            if (state.catalog != null && state.stale) {
+            if (state.showStaleWarning) {
                 Column(Modifier.padding(horizontal = KeenSpacing.screen)) {
                     StatusNotice(
                         stringResource(R.string.connections_state_unverified),

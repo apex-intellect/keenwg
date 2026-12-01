@@ -47,6 +47,7 @@ class OverviewViewModel(
     val state: StateFlow<OverviewState> = _state.asStateFlow()
     private var current: Pair<RouterProfilesState, ActiveRouterProfile?>? = null
     private var refreshJob: Job? = null
+    private var renderedProfile: ActiveRouterProfile? = null
 
     init {
         viewModelScope.launch {
@@ -104,7 +105,10 @@ class OverviewViewModel(
         val companionFields = listOf(selected.companionUrl, selected.certificatePin, active.secrets.companionToken)
         val companionComplete = companionFields.all { it.isNotBlank() }
         val companionPartial = companionFields.any { it.isNotBlank() } && !companionComplete
-        _state.value = OverviewState(
+        val retainContent = renderedProfile == active && companionComplete &&
+            _state.value.health in setOf(OverviewHealth.HEALTHY, OverviewHealth.DEGRADED)
+        renderedProfile = active
+        _state.value = if (retainContent) _state.value.copy(refreshing = true) else OverviewState(
             loading = companionComplete,
             health = when {
                 companionComplete -> OverviewHealth.LOADING
@@ -121,19 +125,20 @@ class OverviewViewModel(
             mutationsEnabled = true,
         )
 
-        var activeNode: String? = null
+        var activeNode: String? = _state.value.activeXkeenNode
         var nodeUnavailable = false
         if (companionComplete) {
             activeNode = runCatching { xkeenNode(active.requireCompanionEndpoint()) }.getOrElse {
                 if (it is CancellationException) throw it
                 nodeUnavailable = true
-                null
+                activeNode
             }
         }
 
         if (!companionComplete) {
             _state.value = _state.value.copy(
                 loading = false,
+                refreshing = false,
                 activeXkeenNode = activeNode,
                 messageResource = _state.value.messageResource
                     ?: if (nodeUnavailable) R.string.overview_message_xkeen_unavailable else null,
@@ -151,6 +156,7 @@ class OverviewViewModel(
             currentCoroutineContext().ensureActive()
             _state.value = _state.value.copy(
                 loading = false,
+                refreshing = false,
                 health = if (controlUnavailable) OverviewHealth.DEGRADED else OverviewHealth.HEALTHY,
                 capabilities = merged,
                 destinations = visibleTopLevelDestinations(merged, locked = false),
@@ -166,6 +172,7 @@ class OverviewViewModel(
             currentCoroutineContext().ensureActive()
             _state.value = _state.value.copy(
                 loading = false,
+                refreshing = false,
                 health = OverviewHealth.DEGRADED,
                 activeXkeenNode = activeNode,
                 messageResource = R.string.overview_message_channel_unavailable,

@@ -89,6 +89,18 @@ class TopLevelNavigationTest {
         compose.onNodeWithText("Count 1").assertExists()
     }
 
+    @Test fun reselectingCurrentTabKeepsTheSameEntryAndState() {
+        content()
+        compose.onNodeWithTag("tile-CONNECTIONS").performClick()
+        compose.onNodeWithTag("increment").performClick()
+        compose.runOnIdle {
+            val before = nav.currentBackStackEntry
+            repeat(5) { nav.openTopLevel(TopLevelDestination.CONNECTIONS) }
+            assertTrue("Reselecting a tab must be a no-op", before === nav.currentBackStackEntry)
+        }
+        compose.onNodeWithText("Count 1").assertExists()
+    }
+
     @Test fun homeRecoversFromTheLegacySavedStackAlias() {
         content()
         compose.runOnIdle {

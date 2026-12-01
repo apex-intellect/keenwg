@@ -14,6 +14,7 @@ enum class OverviewHealth {
 
 data class OverviewState(
     val loading: Boolean = true,
+    val refreshing: Boolean = false,
     val health: OverviewHealth = OverviewHealth.LOADING,
     val profiles: List<RouterProfile> = emptyList(),
     val selectedProfileId: String? = null,

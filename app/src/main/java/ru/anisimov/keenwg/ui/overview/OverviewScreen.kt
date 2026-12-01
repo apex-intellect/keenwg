@@ -83,9 +83,10 @@ fun OverviewScreen(
                     Text(stringResource(R.string.nav_overview))
                 },
                 actions = {
-                    IconButton(onClick = onRefresh, enabled = !state.loading) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.ui_overviewscreen_ed96001620))
-                    }
+                    ru.anisimov.keenwg.ui.components.KeenRefreshAction(
+                        onRefresh, state.loading || state.refreshing,
+                        stringResource(R.string.ui_overviewscreen_ed96001620),
+                    )
                 },
             )
         },

@@ -89,7 +89,12 @@ fun KeenWgNav() {
         onSelect = nav::openTopLevel,
     ) {
         Box(Modifier.fillMaxSize()) {
-            NavHost(navController = nav, startDestination = OverviewRoute) {
+            NavHost(navController = nav, startDestination = OverviewRoute,
+                enterTransition = { androidx.compose.animation.EnterTransition.None },
+                exitTransition = { androidx.compose.animation.ExitTransition.None },
+                popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                popExitTransition = { androidx.compose.animation.ExitTransition.None },
+            ) {
                 composable<OverviewRoute> {
                     OverviewScreen(
                         state = overviewState,
