@@ -144,18 +144,19 @@ class OverviewViewModel(
         try {
             val companionDocument = companion.capabilities(selected, active.secrets.companionToken)
             val control = companion.routerHealth(selected, active.secrets.companionToken)
-            val controlUnverified = control != null && control.status != "ok"
+            // This endpoint observes past commands; it does not probe the router.
+            // No recent command (unknown/stale) is not evidence of a failed connection.
+            val controlUnavailable = control?.status == "unavailable"
             val merged = registry.resolve(selected, active.secrets, companionDocument)
             currentCoroutineContext().ensureActive()
             _state.value = _state.value.copy(
                 loading = false,
-                health = if (controlUnverified) OverviewHealth.DEGRADED else OverviewHealth.HEALTHY,
+                health = if (controlUnavailable) OverviewHealth.DEGRADED else OverviewHealth.HEALTHY,
                 capabilities = merged,
                 destinations = visibleTopLevelDestinations(merged, locked = false),
                 activeXkeenNode = activeNode,
                 messageResource = when {
-                    control?.status == "unavailable" -> R.string.overview_router_control_unavailable
-                    controlUnverified -> R.string.overview_router_control_unverified
+                    controlUnavailable -> R.string.overview_router_control_unavailable
                     nodeUnavailable -> R.string.overview_message_xkeen_unavailable
                     else -> null
                 },

@@ -2,7 +2,6 @@
     <string name="connections_state_unverified">Состояние подключения не подтверждено</string>
     <string name="connections_state_unverified_detail">Показан последний полученный список. Переключение недоступно, пока роутер не подтвердит текущее состояние.</string>
     <string name="overview_router_control_unavailable">Companion доступен, но управление роутером не отвечает. Это не означает, что WireGuard или интернет перестали работать.</string>
-    <string name="overview_router_control_unverified">Companion доступен. Свежей проверки управления роутером нет; откройте устройства или WireGuard для проверки.</string>
     <string name="app_name">KeenWG</string>
     <string name="support_title">Диагностика</string>
     <string name="support_subtitle">Безопасный отчёт</string>
@@ -809,7 +808,7 @@
     <string name="overview_message_storage_locked">Защищённое хранилище профилей роутеров заблокировано</string>
     <string name="overview_message_profile_reconfigure">Этот профиль роутера нужно подключить заново</string>
     <string name="overview_message_setup_incomplete">Настройка защищённого доступа к роутеру не завершена</string>
-    <string name="overview_message_xkeen_unavailable">Текущий сервер XKeen временно недоступен</string>
+    <string name="overview_message_xkeen_unavailable">Не удалось прочитать состояние XKeen. Обновите экран, чтобы повторить проверку.</string>
     <string name="overview_message_channel_unavailable">Защищённое подключение к роутеру временно недоступно</string>
     <string name="add_error_name_required">Укажите название устройства</string>
     <string name="add_error_expiry_invalid">Укажите срок действия числом дней</string>

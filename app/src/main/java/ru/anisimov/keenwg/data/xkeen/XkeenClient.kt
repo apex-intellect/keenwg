@@ -130,7 +130,7 @@ class XkeenClient(
         transport: String,
         security: String,
         flow: String,
-    ): Boolean = (id.isEmpty() || NODE_ID.matches(id)) && displayName.isNotBlank() && host.isNotBlank() && port in 1..65535 &&
+    ): Boolean = (id.isEmpty() || NODE_ID.matches(id) || OWNED_NODE_ID.matches(id)) && displayName.isNotBlank() && host.isNotBlank() && port in 1..65535 &&
         fingerprint.isNotBlank() && security == "reality" &&
         ((transport == "tcp" && flow == "xtls-rprx-vision") || (transport == "grpc" && flow.isEmpty()))
 
@@ -169,6 +169,9 @@ class XkeenClient(
         const val MAX_STATUS_BYTES = 1_048_576L
         const val MAX_OPERATION_BYTES = 4_096L
         val NODE_ID = Regex("^[0-9a-f]{32}$")
+        // The active status can describe an owned catalog node. Legacy selection
+        // and subscription entries still require NODE_ID; owned activation uses the catalog API.
+        val OWNED_NODE_ID = Regex("^owned-[0-9a-f]{32}$")
         val OPERATION_KEY = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         val ERROR_CODE = Regex("^[a-z0-9_]{1,64}$")
     }

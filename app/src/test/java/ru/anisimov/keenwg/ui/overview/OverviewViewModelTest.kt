@@ -68,6 +68,55 @@ class OverviewViewModelTest {
         assertEquals(ru.anisimov.keenwg.R.string.overview_router_control_unavailable, harness.vm.state.value.messageResource)
     }
 
+    @Test fun `passive control freshness does not limit a working connection on startup or refresh`() = runTest(dispatcher) {
+        for (status in listOf("unknown", "stale", "ok")) {
+            val profile = profile(companionUrl = "https://router:18779", pin = PIN)
+            val companion = QueueCompanion(ArrayDeque()).apply {
+                control = RouterControlHealth(1, status, if (status == "unknown") 0 else 100, 0)
+            }
+            val harness = harness(
+                RouterProfilesState.Ready(listOf(profile), profile.id),
+                active(profile, companionToken = "device-token"), companion,
+            )
+            advanceUntilIdle()
+            repeat(2) {
+                assertEquals(status, OverviewHealth.HEALTHY, harness.vm.state.value.health)
+                assertNull(status, harness.vm.state.value.messageResource)
+                harness.vm.refresh().join()
+            }
+        }
+    }
+
+    @Test fun `router control warning clears after a confirmed recovery even when check is stale`() = runTest(dispatcher) {
+        val profile = profile(companionUrl = "https://router:18779", pin = PIN)
+        val companion = QueueCompanion(ArrayDeque()).apply {
+            control = RouterControlHealth(1, "unavailable", 100, 130)
+        }
+        val harness = harness(
+            RouterProfilesState.Ready(listOf(profile), profile.id),
+            active(profile, companionToken = "device-token"), companion,
+        )
+        advanceUntilIdle()
+        assertEquals(OverviewHealth.DEGRADED, harness.vm.state.value.health)
+        companion.control = RouterControlHealth(1, "stale", 200, 0)
+        harness.vm.refresh().join()
+        assertEquals(OverviewHealth.HEALTHY, harness.vm.state.value.health)
+        assertNull(harness.vm.state.value.messageResource)
+    }
+
+    @Test fun `xkeen read failure reports missing status not a failed connection`() = runTest(dispatcher) {
+        val profile = profile(companionUrl = "https://router:18779", pin = PIN)
+        val harness = harness(
+            RouterProfilesState.Ready(listOf(profile), profile.id),
+            active(profile, companionToken = "device-token"),
+            xkeenNode = { error("untrusted response detail") },
+        )
+        advanceUntilIdle()
+        assertEquals(OverviewHealth.HEALTHY, harness.vm.state.value.health)
+        assertEquals(ru.anisimov.keenwg.R.string.overview_message_xkeen_unavailable, harness.vm.state.value.messageResource)
+        assertNull(harness.vm.state.value.activeXkeenNode)
+    }
+
     @Test fun `single profile hides selector and exposes only configured direct modules`() = runTest(dispatcher) {
         val profile = profile(host = "192.168.1.1", wireGuardConfigured = true)
         val harness = harness(
@@ -153,13 +202,14 @@ class OverviewViewModelTest {
         active: ActiveRouterProfile?,
         companion: CompanionClient = QueueCompanion(ArrayDeque()),
         onSelect: suspend (String) -> Unit = {},
+        xkeenNode: suspend (ru.anisimov.keenwg.data.companion.CompanionEndpoint) -> String? = { null },
     ): Harness {
         val vm = OverviewViewModel(
             profilesFlow = MutableStateFlow(profiles),
             activeProfileFlow = MutableStateFlow(active),
             companion = companion,
             registry = CapabilityRegistry(),
-            xkeenNode = { null },
+            xkeenNode = xkeenNode,
             selectProfile = onSelect,
             dispatcher = dispatcher,
         )

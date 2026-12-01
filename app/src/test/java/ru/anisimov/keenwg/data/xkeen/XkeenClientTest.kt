@@ -72,6 +72,43 @@ class XkeenClientTest {
         }
     }
 
+    @Test fun `owned gRPC active node is readable without becoming a legacy selectable node`() = runTest {
+        val id = "owned-37a594255fc59509dd990a7c97ecd713"
+        val active = """{
+          "id":"$id","display_name":"Personal gRPC",
+          "host":"grpc.example.test","port":443,"fingerprint":"firefox",
+          "transport":"grpc","security":"reality","flow":"","active":true,"warnings":[],
+          "resolved_ip":"192.0.2.2","confirmed_at":100,"missing_from_subscription":false
+        }"""
+        val server = server(MockResponse().setBody(validStatusJson().replace("\"active\":null", "\"active\":$active")))
+        try {
+            val endpoint = server.endpoint()
+            val status = client().status(endpoint)
+            assertEquals(id, status.active?.id)
+            assertEquals("Personal gRPC", status.active?.displayName)
+            assertEquals(XkeenErrorCode.INVALID_SETTINGS, failure { client().select(endpoint, id, 7, KEY) }.code)
+            assertEquals(1, server.requestCount)
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test fun `malformed owned active identifiers remain rejected`() = runTest {
+        for (id in listOf("owned-", "owned-../secret", "owned-" + "a".repeat(31), "owned-" + "g".repeat(32))) {
+            val active = """{
+              "id":"$id","display_name":"Personal gRPC","host":"grpc.example.test","port":443,
+              "fingerprint":"firefox","transport":"grpc","security":"reality","flow":"",
+              "active":true,"resolved_ip":"192.0.2.2","confirmed_at":100,"missing_from_subscription":false
+            }"""
+            val server = server(MockResponse().setBody(validStatusJson().replace("\"active\":null", "\"active\":$active")))
+            try {
+                assertEquals(XkeenErrorCode.UNSUPPORTED_SCHEMA, failure { client().status(server.endpoint()) }.code)
+            } finally {
+                server.close()
+            }
+        }
+    }
+
     @Test fun `invalid transport flow combinations remain rejected`() = runTest {
         for ((transport, flow) in listOf("grpc" to "xtls-rprx-vision", "tcp" to "", "ws" to "")) {
             val body = validStatusJson()
