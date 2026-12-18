@@ -14,6 +14,7 @@ enum class SystemConnectionStatus {
 enum class SystemAction {
     CONNECTION,
     COMPANION,
+    WORK_VPN,
     DEVICES,
     DIAGNOSTICS,
     BACKUP,
@@ -52,6 +53,7 @@ fun systemPresentation(state: OverviewState): SystemPresentation {
         rows = buildList {
             add(SystemRow(SystemAction.CONNECTION, enabled = true))
             add(SystemRow(SystemAction.COMPANION, enabled = true))
+            add(SystemRow(SystemAction.WORK_VPN, enabled = routerDependentToolsAvailable))
             if (capabilities.any { it.id == "system.devices" && it.available }) {
                 add(SystemRow(SystemAction.DEVICES, enabled = true))
             }

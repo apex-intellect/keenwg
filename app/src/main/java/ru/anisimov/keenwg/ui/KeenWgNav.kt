@@ -49,6 +49,7 @@ import ru.anisimov.keenwg.data.companion.CapabilityAccess
 @Serializable data object AdvancedSettingsRoute
 @Serializable data object SetupRoute
 @Serializable data object DevicesRoute
+@Serializable data object WorkVpnRoute
 @Serializable data object SupportRoute
 @Serializable data object BackupRoute
 @Serializable data object AddPeerRoute
@@ -126,10 +127,14 @@ fun KeenWgNav() {
                         onSetup = { nav.navigate(RouterConnectionRoute) },
                         onCompanion = { nav.navigate(UpdateRoute) },
                         onTrustedDevices = { nav.navigate(DevicesRoute) },
+                        onWorkVpn = { nav.navigate(WorkVpnRoute) },
                         onDiagnostics = { nav.navigate(SupportRoute) },
                         onBackup = { nav.navigate(BackupRoute) },
                         onAbout = { nav.navigate(AboutRoute) },
                     )
+                }
+                composable<WorkVpnRoute> {
+                    ru.anisimov.keenwg.ui.workvpn.WorkVpnScreen(onBack = { nav.popBackStack() })
                 }
                 composable<RouterConnectionRoute> {
                     RouterConnectionScreen(

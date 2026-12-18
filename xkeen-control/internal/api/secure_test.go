@@ -14,7 +14,43 @@ import (
 
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/auth"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/capability"
+	"github.com/apex-intellect/keenwg/xkeen-control/internal/workvpn"
 )
+
+func TestWorkVPNOwnerOnly(t *testing.T) {
+	legacy, _, _ := newTestServer(t)
+	devices := newSecureDeviceStore(t)
+	owner := pairDevice(t, devices, auth.ScopeOwner, "Owner")
+	operator := pairFromOwner(t, devices, auth.ScopeOperator, "Operator")
+	secure := NewSecure(legacy, devices, staticCapabilities(), WithWorkVPN(workvpn.New(t.TempDir())))
+	for _, tc := range []struct {
+		token, body string
+		want        int
+	}{
+		{"", "", 401}, {operator.Token, "", 403}, {operator.Token, `{"action":"disconnect"}`, 403}, {owner.Token, "", 200},
+		{operator.Token, `{"action":"grant"}`, 403}, {operator.Token, `{"action":"revoke"}`, 403},
+		{operator.Token, `{"action":"pause"}`, 403}, {operator.Token, `{"action":"resume"}`, 403},
+		{owner.Token, `{"action":"pause","session":"expired"}`, 400},
+		{owner.Token, `{"action":"save","profile":{"name":"Office","server":"https://vpn.example.org","protocol":"gp","domains":["*.example.org"],"devices":["10.8.0.14"]},"secret":"test-secret"}`, 200},
+		{owner.Token, `{"action":"connect","secret":"test-secret"}`, 400},
+		{owner.Token, `{"action":"status","unknown":true}`, 400},
+	} {
+		method := "GET"
+		if tc.body != "" {
+			method = "POST"
+		}
+		req := httptest.NewRequest(method, "/v1/work-vpn", strings.NewReader(tc.body))
+		req.Header.Set("Content-Type", "application/json")
+		if tc.token != "" {
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		rec := httptest.NewRecorder()
+		secure.ServeHTTP(rec, req)
+		if rec.Code != tc.want || strings.Contains(rec.Body.String(), "test-secret") {
+			t.Errorf("want %d got %d or unsafe body", tc.want, rec.Code)
+		}
+	}
+}
 
 func TestSecureRoutesEnforceViewerOperatorAndOwnerScopes(t *testing.T) {
 	legacy, _, _ := newTestServer(t)

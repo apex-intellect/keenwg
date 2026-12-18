@@ -14,6 +14,7 @@ import (
 
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/auth"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/capability"
+	"github.com/apex-intellect/keenwg/xkeen-control/internal/workvpn"
 )
 
 type DeviceStore interface {
@@ -30,6 +31,7 @@ type CapabilityProvider interface {
 }
 
 type SecureServer struct {
+	workVPN                   *workvpn.Manager
 	core                      *Server
 	devices                   DeviceStore
 	capabilities              CapabilityProvider
@@ -50,6 +52,10 @@ type SecureServer struct {
 }
 
 type SecureOption func(*SecureServer)
+
+func WithWorkVPN(m *workvpn.Manager) SecureOption {
+	return func(s *SecureServer) { s.workVPN = m }
+}
 
 func WithCatalog(store CatalogStore) SecureOption {
 	return func(server *SecureServer) { server.catalog = store }
@@ -113,6 +119,29 @@ func (s *SecureServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			s.handleCapabilities(w, request, principal)
 		}
+	case r.URL.Path == "/v1/work-vpn" && s.workVPN != nil:
+		request, _, ok := s.authenticate(w, r, auth.ScopeOwner)
+		if !ok {
+			return
+		}
+		var op workvpn.Request
+		switch request.Method {
+		case http.MethodGet:
+			op.Action = "status"
+		case http.MethodPost:
+			if !decodeSecureJSONLimit(w, request, &op, 16384) {
+				return
+			}
+		default:
+			methodNotAllowed(w, "GET, POST")
+			return
+		}
+		result, code := s.workVPN.Do(op)
+		if code != "" {
+			writeError(w, http.StatusBadRequest, code)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
 	case r.URL.Path == "/v1/system/router-health" && s.routerHealth != nil:
 		request, _, ok := s.authenticate(w, r, auth.ScopeViewer)
 		if ok {

@@ -36,6 +36,7 @@ class SystemPresentationTest {
             listOf(
                 SystemAction.CONNECTION,
                 SystemAction.COMPANION,
+                SystemAction.WORK_VPN,
                 SystemAction.DEVICES,
                 SystemAction.DIAGNOSTICS,
                 SystemAction.BACKUP,

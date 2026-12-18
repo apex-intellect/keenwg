@@ -90,6 +90,8 @@ Update the Android app first. Update the router component separately from **Abou
 
 This is a **tested baseline**, not a claim that every newer router or core version is certified. See the [compatibility matrix](docs/COMPATIBILITY.md).
 
+Experimental: [Work VPN with OpenConnect](docs/OPENCONNECT.md) lets owners pause work routing without ending a session, and grant or revoke access per WireGuard device on managed routers. Requires Companion 2.3.6 and a separate Entware client.
+
 ## Local by design
 
 The app talks to Companion over HTTPS with **exact certificate pinning** and a **separate revocable token per device**. Router profile secrets are stored using Android Keystore. Trusted devices have `viewer`, `operator` or `owner` permissions; encrypted backup/restore is owner-only.
@@ -109,7 +111,7 @@ Collector is optional and does not determine current connectivity or peer contro
 <details>
 <summary>Android, Go and release checks</summary>
 
-Requirements: **JDK 17**, **Android SDK 35**, **Go 1.26.11**. The repository includes **Gradle Wrapper 8.12**.
+Requirements: **JDK 17**, **Android SDK 35**, **Go 1.26.12**. The repository includes **Gradle Wrapper 8.12**.
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug

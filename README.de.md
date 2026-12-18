@@ -22,6 +22,8 @@ Aufnahmen des Android-Emulators ohne gekoppelten Router. Keine privaten Schlüss
 
 ## Funktionen
 
+**System → [Work VPN](docs/OPENCONNECT.md)**: Eigentümer können die Arbeitsroute pausieren, ohne die Sitzung zu beenden, und bei verwalteten Profilen einzelne WireGuard-Geräte freigeben oder sperren. Experimentell; erfordert Companion 2.3.6 und OpenConnect aus Entware.
+
 | Bereich | Möglichkeiten |
 | :--- | :--- |
 | Übersicht | Routerzustand und verfügbare Funktionen prüfen; Profile wechseln |
@@ -85,7 +87,7 @@ Companion verwaltet Routeroperationen, Änderungen, Diagnosen und Updates. XKeen
 <details>
 <summary>Build-Voraussetzungen und Prüfungen</summary>
 
-JDK 17, Android SDK 35 und Go 1.26.11; Gradle Wrapper 8.12 liegt bei.
+JDK 17, Android SDK 35 und Go 1.26.12; Gradle Wrapper 8.12 liegt bei.
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug

@@ -35,6 +35,7 @@ import (
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/subscriptionconfig"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/support"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/transaction"
+	"github.com/apex-intellect/keenwg/xkeen-control/internal/workvpn"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/xray"
 )
 
@@ -221,7 +222,12 @@ func RunCompanion(ctx context.Context, cfg config.Config, version, root string) 
 	}
 	supportReporter := newSupportReporter(store, version, support.NewDefault())
 	supportReporter.routerHealth = routerRunner.Health
+	workVPN := workvpn.New(root)
+	defer workVPN.Close()
+	stopAdmin := workVPN.LocalControl()
+	defer stopAdmin()
 	secureOptions := []api.SecureOption{
+		api.WithWorkVPN(workVPN),
 		api.WithCatalog(catalogStore),
 		api.WithConnectionCoordinator(coordinator),
 		api.WithSupport(supportReporter),

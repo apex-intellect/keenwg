@@ -125,7 +125,7 @@ class DesignScreensSmokeTest {
                                     "connections" -> ConnectionsScreen({})
                                     "rules" -> NetworkScreen()
                                     "access" -> PeerListScreen({}, {}, {}, writable = true)
-                                    "system" -> SystemScreen(state, {}, {}, {}, {}, {}, {})
+                                    "system" -> SystemScreen(state, {}, {}, {}, {}, {}, {}, {})
                                     "connection" -> RouterConnectionScreen(state, {}, {}, {}, {})
                                     "companion" -> CompanionUpdateScreen({}, {}, {})
                                     "setup" -> SetupScreen({}, {})

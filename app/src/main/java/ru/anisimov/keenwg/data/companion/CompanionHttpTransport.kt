@@ -16,6 +16,7 @@ data class CompanionHttpResponse(val status: Int, val body: String)
 
 class CompanionHttpTransport(
     private val readTimeoutSeconds: Long = 60,
+    private val followRedirects: Boolean = true,
 ) {
     private val clients = ConcurrentHashMap<ClientKey, OkHttpClient>()
 
@@ -122,6 +123,7 @@ class CompanionHttpTransport(
             val context = SSLContext.getInstance("TLS")
             context.init(null, arrayOf(trustManager), SecureRandom())
             OkHttpClient.Builder()
+                .followRedirects(followRedirects)
                 .sslSocketFactory(context.socketFactory, trustManager)
                 .connectTimeout(5, TimeUnit.SECONDS)
                 .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)

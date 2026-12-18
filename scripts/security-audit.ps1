@@ -34,7 +34,7 @@ function Quote-Sh([string]$Value) {
 }
 
 $goVersion = (& wsl.exe -e $LinuxGoExecutable version).Trim()
-if ($goVersion -notmatch '^go version go1\.26\.11\s') { throw "Go 1.26.11 is required for the current standard-library security fixes; found: $goVersion" }
+if ($goVersion -notmatch '^go version go1\.26\.12\s') { throw "Go 1.26.12 is required for the current standard-library security fixes; found: $goVersion" }
 $quotedGo = Quote-Sh $LinuxGoExecutable
 $wslCompanion = Wsl-Path $module
 foreach ($goModule in @(

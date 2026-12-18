@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -70,6 +71,7 @@ fun SystemScreen(
     onSetup: () -> Unit,
     onCompanion: () -> Unit,
     onTrustedDevices: () -> Unit,
+    onWorkVpn: () -> Unit,
     onDiagnostics: () -> Unit,
     onBackup: () -> Unit,
     onAbout: () -> Unit,
@@ -106,6 +108,7 @@ fun SystemScreen(
                                 SystemAction.CONNECTION -> onSetup()
                                 SystemAction.COMPANION -> onCompanion()
                                 SystemAction.DEVICES -> onTrustedDevices()
+                                SystemAction.WORK_VPN -> onWorkVpn()
                                 SystemAction.DIAGNOSTICS -> onDiagnostics()
                                 SystemAction.BACKUP -> onBackup()
                                 SystemAction.LANGUAGE -> languageDialogOpen = true
@@ -242,6 +245,11 @@ private fun rowContent(action: SystemAction, currentLanguage: AppLanguage): Trip
         Icons.Outlined.SystemUpdate,
         stringResource(R.string.system_companion_title),
         stringResource(R.string.system_companion_body),
+    )
+    SystemAction.WORK_VPN -> Triple(
+        Icons.Outlined.WorkOutline,
+        stringResource(R.string.oc_title),
+        stringResource(R.string.oc_summary),
     )
     SystemAction.DEVICES -> Triple(
         Icons.Outlined.Devices,

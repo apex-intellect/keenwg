@@ -16,6 +16,7 @@ import (
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/auth"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/config"
 	"github.com/apex-intellect/keenwg/xkeen-control/internal/identity"
+	"github.com/apex-intellect/keenwg/xkeen-control/internal/workvpn"
 )
 
 var version = "dev"
@@ -25,6 +26,12 @@ const defaultConfigPath = "/opt/etc/keenwg/companion.json"
 var errInvalidArguments = errors.New("invalid arguments")
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--workvpn-bridge" {
+		if workvpn.Bridge(os.Args[2]) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	err := command(os.Args[1:], os.Stdout, os.Getenv("KEENWG_DESTDIR"))
 	if err == nil {
 		return
