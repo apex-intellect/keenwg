@@ -56,8 +56,14 @@ import ru.anisimov.keenwg.data.companion.CapabilityAccess
 @Serializable data class PeerDetailRoute(val publicKey: String)
 
 @Composable
-fun KeenWgNav() {
+fun KeenWgNav(openVersion: Boolean = false, consumed: () -> Unit = {}) {
     val nav = rememberNavController()
+    LaunchedEffect(openVersion) {
+        if (openVersion) {
+            nav.navigate(AboutRoute) { launchSingleTop = true }
+            consumed()
+        }
+    }
     val overviewViewModel: OverviewViewModel = viewModel()
     val aboutViewModel: AboutViewModel = viewModel()
     val overviewState by overviewViewModel.state.collectAsStateWithLifecycle()

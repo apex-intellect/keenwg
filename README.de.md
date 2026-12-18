@@ -20,13 +20,13 @@ Entwickelt von [Apex Intellect](https://apex-intellect.ru/) und Mitwirkenden. Ve
 
 Aufnahmen des Android-Emulators ohne gekoppelten Router. Keine privaten Schlüssel oder erfundenen Verkehrsdaten.
 
+## [2.3.11 · Android-Updates in der App](docs/RELEASE-NOTES-2.3.11.md)
+
+Unter **System → Version & updates** lassen sich Updates prüfen, installieren und tägliche Benachrichtigungen aktivieren. KeenWG prüft die APK, Android fragt vor der Installation nach. Für den Wechsel von älteren Versionen die APK 2.3.11 einmal manuell installieren. Kein Router-Update nötig.
+
 ## [2.3.10 · Getrennte Regeln für Web und RDP](docs/RELEASE-NOTES-2.3.10.md)
 
 Unter **System → Work VPN → VPN settings & devices** lassen sich bis zu 32 Webdomains und acht RDP-Rechner unabhängig vom VPN-Gateway einrichten. App und Companion aktualisieren. Die Arbeitssitzung wird beendet. [Anleitung](docs/OPENCONNECT.md#direct-remote-desktop-optional)
-
-## [2.3.9 · App-Updates in der Übersicht](docs/RELEASE-NOTES-2.3.9.md)
-
-In der **Übersicht** können Sie neben der Versionsnummer nach Updates suchen. Bei einem Fehler lässt sich die Veröffentlichung auf GitHub direkt öffnen. Tägliche Benachrichtigungen bleiben unter **Über die App** optional. Ein Companion-Update ist dafür nicht nötig.
 
 ## [2.3.8 · Einstellungen für das Arbeits-VPN](docs/RELEASE-NOTES-2.3.8.md)
 
@@ -38,7 +38,7 @@ Gateway und Domain bleiben während der Sitzung sichtbar. Mit **Companion 2.3.8*
 - **Gruppen und Websites:** Eigene Listen direkt oder über VPN routen, pausieren und bearbeiten. Vorlagen sind optional. Eine Zone gilt für alle zugehörigen Websites.
 - **System → Arbeits-VPN:** Reservierte Geräte im normalen Profil auswählen oder den [WireGuard-Assistenten](docs/OPENCONNECT.md) verwenden. Eine XKeen-Ausnahme gewährt keinen Arbeitszugriff.
 - **WireGuard:** Öffentliche Parameter bleiben abrufbar. Die private Konfiguration beim Erstellen sichern.
-- **Über die App:** Manuell nach APKs suchen oder Benachrichtigungen aktivieren. Installation bestätigen und Companion separat aktualisieren. Die neuen Funktionen benötigen **Companion 2.3.7**.
+- **Version & updates:** Manuell nach APKs suchen oder Benachrichtigungen aktivieren. Installation bestätigen und Companion separat aktualisieren. Die neuen Funktionen benötigen **Companion 2.3.7**.
 
 ## Funktionen
 
@@ -77,7 +77,7 @@ Companion-Versionen vor 2.2.0 benötigen für die Umstellung auf signierte Updat
 
 Stimmt das installierte Programm bereits überein, wird nur das Telefon gekoppelt. Andernfalls erfolgt eine geprüfte transaktionale Aktualisierung unter Erhalt der Routeridentität, vertrauenswürdiger Geräte, Abonnements, Regeln und aktiver Route.
 
-Zuerst die Android-App aktualisieren. Den Routerdienst anschließend bei Bedarf separat unter **About → Router component** aktualisieren. Ein neuer APK-Release ersetzt den laufenden Routerdienst nicht automatisch.
+Zuerst die Android-App aktualisieren. Den Routerdienst anschließend bei Bedarf separat unter **Version & updates → Router component** aktualisieren. Ein neuer APK-Release ersetzt den laufenden Routerdienst nicht automatisch.
 
 </details>
 

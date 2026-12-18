@@ -1,6 +1,8 @@
 package ru.anisimov.keenwg
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -16,8 +18,17 @@ import ru.anisimov.keenwg.ui.components.KeenAppBackground
 import ru.anisimov.keenwg.ui.theme.KeenWgTheme
 
 class MainActivity : AppCompatActivity() {
+    companion object { const val SHOW_VERSION = "ru.anisimov.keenwg.SHOW_VERSION" }
+    private val openVersion = mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == SHOW_VERSION) openVersion.value = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openVersion.value = savedInstanceState == null && intent.action == SHOW_VERSION
         enableEdgeToEdge()
         ServiceLocator.init(this)
         setContent {
@@ -35,7 +46,7 @@ class MainActivity : AppCompatActivity() {
                         isAppearanceLightNavigationBars = !dark
                     }
                 }
-                KeenAppBackground { KeenWgNav() }
+                KeenAppBackground { KeenWgNav(openVersion.value) { openVersion.value = false } }
             }
         }
     }

@@ -5,7 +5,6 @@ import android.app.*
 import android.app.job.*
 import android.content.*
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -14,6 +13,7 @@ import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import ru.anisimov.keenwg.BuildConfig
+import ru.anisimov.keenwg.MainActivity
 import ru.anisimov.keenwg.R
 
 internal const val releases = "https://github.com/apex-intellect/keenwg/releases"
@@ -35,7 +35,7 @@ internal fun newerRelease(json: String, current: String): String? {
     return version
 }
 
-private fun newerTag(tag: String, current: String): String? {
+internal fun newerTag(tag: String, current: String): String? {
     require(stable.matches(tag) && stable.matches("v$current"))
     val version = tag.drop(1)
     val latest = version.split('.').map(String::toInt)
@@ -129,7 +129,9 @@ class UpdateJob : JobService() {
                 val version = checkLatest()
                 if (version != null && newsPrefs().getBoolean("enabled", false) &&
                     newsPrefs().getString("notified", null) != version && notificationsReady()) {
-                    val open = Intent(Intent.ACTION_VIEW, Uri.parse("$releases/tag/v$version"))
+                    val open = Intent(this@UpdateJob, MainActivity::class.java)
+                        .setAction(MainActivity.SHOW_VERSION)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     val pending = PendingIntent.getActivity(this@UpdateJob, 0, open, PendingIntent.FLAG_IMMUTABLE)
                     val notification = Notification.Builder(this@UpdateJob, channel)
                         .setSmallIcon(android.R.drawable.stat_sys_download_done)

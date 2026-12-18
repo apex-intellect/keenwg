@@ -36,13 +36,13 @@ Built by [Apex Intellect](https://apex-intellect.ru/) and contributors. Lead dev
 
 Android emulator captures in the unpaired state. No real router, private keys or fabricated traffic are shown.
 
+## [2.3.11 · In-app Android updates](docs/RELEASE-NOTES-2.3.11.md)
+
+Go to **System → Version & updates** to check for releases, update KeenWG or turn on daily notifications. The app verifies the download and asks Android to confirm installation. Install 2.3.11 over older versions via the signed APK once. No router update required.
+
 ## [2.3.10 · Independent Work VPN rules](docs/RELEASE-NOTES-2.3.10.md)
 
 In **System → Work VPN → VPN settings & devices**, list up to 32 web domains and eight exact RDP computers. The VPN gateway can use a separate domain. Update both the app and Companion; the work session will end. [Setup guide](docs/OPENCONNECT.md#direct-remote-desktop-optional)
-
-## [2.3.9 · App updates on Overview](docs/RELEASE-NOTES-2.3.9.md)
-
-Select **Check for updates** next to the app version on **Overview**. If the check fails, you can still open GitHub Releases. Daily notifications remain optional in **About**. No Companion upgrade is needed for this change.
 
 ## [2.3.8 · Work VPN settings](docs/RELEASE-NOTES-2.3.8.md)
 
@@ -57,7 +57,7 @@ Select **Check for updates** next to the app version on **Overview**. If the che
 | Make an exception for one site | Rules → Sites | Search by name or domain. A zone applies to **all** sites under it. IP destinations have their own tab. |
 | Allow a work device | System → Work VPN | Choose a reserved client in an ordinary profile or use the WireGuard wizard for pinned peer access. [Requirements and limits](docs/OPENCONNECT.md) |
 | Check a WireGuard connection | Access → device → connection settings | Review available public details. Keep the original private configuration; it cannot be reconstructed from a public key. |
-| Get a new APK | System → About | Check manually or opt in to notifications. Android asks before installing. Companion updates are separate. |
+| Get a new APK | System → Version & updates | Check manually or opt in to notifications. Android asks before installing. Companion updates are separate. |
 
 Use the matching **2.3.7 Companion** for the new controls. Device bypass requires an existing compatible XKeen source list and both IPv4 chains. It does not grant work access. [Upgrade notes and verification](docs/RELEASE-NOTES-2.3.7.md#upgrade)
 
@@ -98,7 +98,7 @@ Companion versions before 2.2.0 require the router password once more to migrate
 
 When the installed binary already matches, setup only pairs the phone. A different binary uses a verified transactional update, preserving router identity, trusted devices, the active route, subscriptions and user rules.
 
-Update the Android app first. Update the router component separately from **About → Router component** when needed. Publishing an APK does not automatically replace a running router service.
+Update the Android app first. Update the router component separately from **Version & updates → Router component** when needed. Publishing an APK does not automatically replace a running router service.
 
 </details>
 

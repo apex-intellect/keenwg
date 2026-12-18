@@ -13,6 +13,27 @@ class AppUpdateUiTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun downloadProgressCanBeCancelled() {
+        var cancelled = false
+        compose.setContent {
+            KeenWgTheme(darkTheme = true) {
+                androidx.compose.foundation.layout.Column {
+                    InstallProgress(InstallState(downloading = true, percent = 41)) { cancelled = true }
+                }
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.update_progress, 41)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.common_cancel)).performClick()
+        compose.runOnIdle { assertEquals(true, cancelled) }
+    }
+
+    @Test fun rejectUnverifiedOrNonUpgradingArchive() {
+        org.junit.Assert.assertThrows(InvalidUpdate::class.java) {
+            context.verifyArchive(java.io.File(context.applicationInfo.sourceDir), "9.0.0")
+        }
+    }
+
+
     @Test fun failedCheckOffersManualDownloadAndRetry() {
         var calls = 0
         compose.setContent {
