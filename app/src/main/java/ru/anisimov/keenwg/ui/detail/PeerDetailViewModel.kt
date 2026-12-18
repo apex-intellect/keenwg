@@ -74,6 +74,7 @@ data class PeerDetailUiState(
     val refreshErrorResource: Int? = null,
     val operation: String? = null,
     val conf: String? = null,
+    val showPublicSettings: Boolean = false,
     val selectedRange: PeerHistoryRange = PeerHistoryRange.DAY,
     val stats: PeerStats? = null,
     val historyLoading: Boolean = false,
@@ -256,15 +257,19 @@ class PeerDetailViewModel @JvmOverloads constructor(
     }
 
     fun showConf(publicKey: String) = viewModelScope.launch {
-        val conf = peerGateway.confFor(publicKey)
+        val conf = try { peerGateway.confFor(publicKey) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { null }
+        if (_state.value.peer?.publicKey != publicKey) return@launch
         _state.value = _state.value.copy(
             conf = conf,
-            refreshErrorResource = if (conf == null) R.string.peer_error_conf_missing else null,
+            showPublicSettings = conf == null,
+            refreshErrorResource = null,
         )
     }
 
     fun clearConf() {
-        _state.value = _state.value.copy(conf = null)
+        _state.value = _state.value.copy(conf = null, showPublicSettings = false)
     }
 
     fun acknowledgeNavigation(publicKey: String) {

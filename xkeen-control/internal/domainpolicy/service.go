@@ -329,29 +329,37 @@ func (s *Service) rollback(ctx context.Context, policy, routing []byte) error {
 func applyMutation(policy Policy, mutation Mutation) (Policy, error) {
 	rules := append([]Rule{}, policy.Rules...)
 	switch mutation.Action {
+	case "group":
+		return changeGroup(policy, mutation.Group)
 	case "create":
-		if mutation.Rule == nil || mutation.RuleID != "" || mutation.Rule.Protected || mutation.Rule.Source == "system" {
+		if mutation.Rule == nil || mutation.Rule.Group != "" || mutation.RuleID != "" || mutation.Rule.Protected || mutation.Rule.Source == "system" {
 			return Policy{}, ErrInvalidPolicy
 		}
 		draft := *mutation.Rule
 		draft.ID = ""
 		draft.Source = ""
+		if draft.Kind == "suffix" && mutation.Rule.Source == "zone" {
+			draft.Source = "zone"
+		}
 		canonical, err := CanonicalizeRule(draft)
 		if err != nil {
 			return Policy{}, err
 		}
 		rules = append(rules, canonical)
 	case "update":
-		if mutation.Rule == nil || !validID(mutation.RuleID) {
+		if mutation.Rule == nil || mutation.Rule.Group != "" || !validID(mutation.RuleID) {
 			return Policy{}, ErrInvalidPolicy
 		}
 		index := findRule(rules, mutation.RuleID)
-		if index < 0 || rules[index].Protected {
+		if index < 0 || rules[index].Protected || rules[index].Group != "" {
 			return Policy{}, ErrInvalidPolicy
 		}
 		draft := *mutation.Rule
 		draft.ID = mutation.RuleID
 		draft.Source = ""
+		if draft.Kind == "suffix" && mutation.Rule.Source == "zone" {
+			draft.Source = "zone"
+		}
 		draft.Protected = false
 		canonical, err := CanonicalizeRule(draft)
 		if err != nil {
@@ -363,7 +371,7 @@ func applyMutation(policy Policy, mutation Mutation) (Policy, error) {
 			return Policy{}, ErrInvalidPolicy
 		}
 		index := findRule(rules, mutation.RuleID)
-		if index < 0 || rules[index].Protected {
+		if index < 0 || rules[index].Protected || rules[index].Group != "" {
 			return Policy{}, ErrInvalidPolicy
 		}
 		rules = append(rules[:index], rules[index+1:]...)

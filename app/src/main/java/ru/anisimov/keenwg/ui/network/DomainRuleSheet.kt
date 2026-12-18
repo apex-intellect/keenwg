@@ -57,7 +57,7 @@ fun DomainRuleDialog(
                             "geosite" to R.string.rules_site_category,
                         ).forEach { (kind, labelResource) ->
                             FilterChip(selected = draft.kind == kind, onClick = {
-                                val value = when (kind) { "geosite" -> "category-gov-ru"; "suffix" -> "ru"; else -> "" }
+                                val value = if (kind == "geosite") "category-gov-ru" else ""
                                 onDraft(draft.copy(kind = kind, value = value))
                             }, label = { Text(stringResource(labelResource)) })
                         }
@@ -65,12 +65,10 @@ fun DomainRuleDialog(
                     when (draft.kind) {
                         "geosite" -> Text(stringResource(R.string.ui_domainrulesheet_ae3bd2f37c), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         "suffix" -> {
-                            Text(stringResource(R.string.ui_domainrulesheet_08069c7b92), style = MaterialTheme.typography.labelLarge)
-                            Row(horizontalArrangement = Arrangement.spacedBy(KeenScale.dp6)) {
-                                listOf("ru", "su", "xn--p1ai", "moscow").forEach { zone ->
-                                    FilterChip(selected = draft.value == zone, onClick = { onDraft(draft.copy(value = zone)) }, label = { Text(if (zone == "xn--p1ai") stringResource(R.string.ui_domainrulesheet_68365bcf3e) else ".$zone") })
-                                }
-                            }
+                            OutlinedTextField(draft.value, { onDraft(draft.copy(value = it.trim().removePrefix("."))) },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text(stringResource(R.string.rules_site_zone)) }, placeholder = { Text("dev") })
+                            Text(stringResource(R.string.zone_hint), style = MaterialTheme.typography.bodySmall)
                         }
                         else -> OutlinedTextField(draft.value, { onDraft(draft.copy(value = it)) }, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.ui_domainrulesheet_6d0b5e48e0)) }, placeholder = { Text("example.com") }, singleLine = true)
                     }

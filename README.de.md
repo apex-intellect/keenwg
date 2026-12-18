@@ -20,6 +20,14 @@ Entwickelt von [Apex Intellect](https://apex-intellect.ru/) und Mitwirkenden. Ve
 
 Aufnahmen des Android-Emulators ohne gekoppelten Router. Keine privaten Schlüssel oder erfundenen Verkehrsdaten.
 
+## [2.3.7 · Routen verwalten](docs/RELEASE-NOTES-2.3.7.md)
+
+- **Regeln → Geräte:** IPv4-Adresse reservieren, XKeen für ein Gerät umgehen oder wieder die normalen Regeln verwenden. Dafür sind eine kompatible Quellliste und beide IPv4-Ketten erforderlich.
+- **Gruppen und Websites:** Eigene Listen direkt oder über VPN routen, pausieren und bearbeiten. Vorlagen sind optional. Eine Zone gilt für alle zugehörigen Websites.
+- **System → Arbeits-VPN:** Reservierte Geräte im normalen Profil auswählen oder den [WireGuard-Assistenten](docs/OPENCONNECT.md) verwenden. Eine XKeen-Ausnahme gewährt keinen Arbeitszugriff.
+- **WireGuard:** Öffentliche Parameter bleiben abrufbar. Die private Konfiguration beim Erstellen sichern.
+- **Über die App:** Manuell nach APKs suchen oder Benachrichtigungen aktivieren. Installation bestätigen und Companion separat aktualisieren. Die neuen Funktionen benötigen **Companion 2.3.7**.
+
 ## Funktionen
 
 **System → [Work VPN](docs/OPENCONNECT.md)**: Eigentümer können die Arbeitsroute pausieren, ohne die Sitzung zu beenden, und bei verwalteten Profilen einzelne WireGuard-Geräte freigeben oder sperren. Experimentell; erfordert Companion 2.3.6 und OpenConnect aus Entware.

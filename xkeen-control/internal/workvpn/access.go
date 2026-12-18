@@ -91,12 +91,25 @@ func (m *Manager) loadAccess() error {
 	return nil
 }
 func (m *Manager) saveAccess(pins map[string]string) error {
+	if m.ownerPolicy {
+		return m.storePrivate("owner.json", ownerConfig{*m.lock, pins})
+	}
+	return m.storePrivate("access.json", savedAccess{m.policyID(), pins})
+}
+func (m *Manager) storePrivate(name string, value any) error {
+	if err := os.MkdirAll(m.dir, 0700); err != nil {
+		return err
+	}
+	fi, err := os.Lstat(m.dir)
+	if err != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 {
+		return errors.New("unsafe work directory")
+	}
 	f, err := os.CreateTemp(m.dir, ".access-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(savedAccess{m.policyID(), pins})
+	err = json.NewEncoder(f).Encode(value)
 	if err == nil {
 		err = f.Sync()
 	}
@@ -107,7 +120,7 @@ func (m *Manager) saveAccess(pins map[string]string) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), filepath.Join(m.dir, "access.json"))
+	return os.Rename(f.Name(), filepath.Join(m.dir, name))
 }
 
 func (m *Manager) editAccess(r Request) string {

@@ -23,7 +23,28 @@ import ru.anisimov.keenwg.data.xkeen.XkeenException
     val enabled: Boolean,
     val source: String,
     @SerialName("protected") val isProtected: Boolean,
+    val group: String = "",
 )
+
+@Serializable data class SiteGroupChange(
+    val name: String, val previous: String, val values: List<String>,
+    val effect: String, val enabled: Boolean, val delete: Boolean,
+)
+
+@Serializable data class DeviceRouteStatus(val revision: String, val direct: List<String>)
+@Serializable data class SourceChange(val revision: String, val mac: String, val ip: String, val direct: Boolean)
+
+class DeviceRoutes(private val transport: CompanionHttpTransport = CompanionHttpTransport(followRedirects = false)) {
+    suspend fun request(endpoint: CompanionEndpoint, change: SourceChange? = null) = withContext(Dispatchers.IO) {
+        val response = transport.execute(endpoint, "/v1/network/device-routes",
+            if (change == null) "GET" else "POST", change?.let { Json.encodeToString(it) }, 131072L)
+        check(response.status == 200)
+        Json.decodeFromString<DeviceRouteStatus>(response.body).also {
+            check(it.revision.matches(Regex("[0-9a-f]{64}")))
+            if (change != null) check((change.ip in it.direct) == change.direct)
+        }
+    }
+}
 
 @Serializable data class DomainPreset(
     val id: String,
@@ -55,9 +76,12 @@ data class DomainRuleDraft(
     @SerialName("state_version") val stateVersion: ULong,
     @SerialName("idempotency_key") val idempotencyKey: String,
     val rule: DomainRule? = null,
+    val group: SiteGroupChange? = null,
 )
 
 interface DomainRoutingGateway {
+    suspend fun group(endpoint: CompanionEndpoint, status: DomainRoutingStatus, change: SiteGroupChange): DomainRoutingResult =
+        throw UnsupportedOperationException()
     suspend fun load(endpoint: CompanionEndpoint): DomainRoutingStatus
     suspend fun create(endpoint: CompanionEndpoint, status: DomainRoutingStatus, draft: DomainRuleDraft): DomainRoutingResult
     suspend fun update(endpoint: CompanionEndpoint, status: DomainRoutingStatus, id: String, draft: DomainRuleDraft): DomainRoutingResult
@@ -69,6 +93,13 @@ class DomainRoutingClient(
     private val keyFactory: () -> String = { UUID.randomUUID().toString() },
 ) : DomainRoutingGateway {
     private val json = Json { ignoreUnknownKeys = false; explicitNulls = false }
+
+    override suspend fun group(endpoint: CompanionEndpoint, status: DomainRoutingStatus, change: SiteGroupChange) =
+        withContext(Dispatchers.IO) {
+            val body = json.encodeToString(DomainMutationRequest(status.stateVersion, keyFactory(), group = change))
+            require(body.toByteArray().size <= 4096)
+            executeMutation(endpoint, "/v1/network/domains/rules", "POST", body)
+        }
 
     override suspend fun load(endpoint: CompanionEndpoint): DomainRoutingStatus = withContext(Dispatchers.IO) {
         execute(endpoint, "/v1/network/domains") { decodeStatus(it) }
@@ -175,7 +206,7 @@ class DomainRoutingClient(
     private companion object {
         const val MAX_BYTES = 262_144L
         val RULE_ID = Regex("^[a-z0-9][a-z0-9_-]{0,63}$")
-        val KINDS = setOf("domain", "suffix", "geosite")
+        val KINDS = setOf("domain", "suffix", "geosite", "cidr")
         val EFFECTS = setOf("direct", "vpn")
         val SOURCES = setOf("manual", "zone", "geosite", "system")
         val RESULTS = setOf("committed", "rolled_back", "rejected", "uncertain")

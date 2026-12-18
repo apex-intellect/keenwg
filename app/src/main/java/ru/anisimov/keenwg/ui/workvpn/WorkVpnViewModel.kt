@@ -59,7 +59,20 @@ internal fun WorkAccess.rows(allowed: List<String>, peers: List<WorkPeer>): List
 }
 
 @Serializable
+data class SetupInfo(val revision: String, val dns: String, val group: String, val outer: Boolean)
+
+@Serializable
+data class SetupRequest(
+    @SerialName("interface") val id: String,
+    val dns: String, val group: String, val expand: Boolean, val outer: Boolean,
+    val keys: Map<String, String>,
+)
+
+data class SetupInterface(val id: String, val dns: String, val peers: List<WorkPeer>)
+
+@Serializable
 data class WorkState(
+    val setup: SetupInfo? = null,
     val access: WorkAccess? = null,
     val managed: Boolean = false,
     val protocols: List<String>,
@@ -84,6 +97,8 @@ data class WorkState(
 }
 
 data class WorkUi(
+    val home: List<Pair<String, String>>? = null,
+    val interfaces: List<SetupInterface>? = null,
     val peers: List<WorkPeer>? = null,
     val peerError: Boolean = false,
     val data: WorkState? = null,
@@ -124,6 +139,7 @@ class WorkVpnViewModel : ViewModel() {
         action: String = "status", profile: WorkProfile? = null, user: String = "",
         secret: String = "", cookie: Boolean = false, background: Boolean = false,
         peer: WorkPeer? = null, loadPeers: Boolean = false,
+        setup: SetupRequest? = null, wizard: Boolean = false, loadHome: Boolean = false,
     ) {
         if (state.value.busy) return
         if (background && polling?.isActive == true) return
@@ -147,6 +163,11 @@ class WorkVpnViewModel : ViewModel() {
                     else {
                         val body = buildJsonObject {
                             put("action", action)
+                            if (setup != null) {
+                                put("revision", requireNotNull(before.data?.setup).revision)
+                                put("session", before.data.access?.revision.orEmpty())
+                                put("setup", json.encodeToJsonElement(setup))
+                            }
                             if (changing || action == "disconnect" || peer != null) {
                                 before.data?.session?.takeIf { it.isNotBlank() }?.let { put("session", it) }
                             }
@@ -189,8 +210,24 @@ class WorkVpnViewModel : ViewModel() {
                         } catch (_: Exception) { null }
                         peerError = peers == null
                     }
-                    state.value = WorkUi(data = data, peers = peers, peerError = peerError,
-                        saved = before.saved + if (action == "save") 1 else 0)
+                    val interfaces = if (wizard && data.setup != null && data.active.isBlank()) {
+                        CompanionWireGuardClient(transport).load(endpoint).interfaces.mapNotNull { item ->
+                            val dns = item.addresses.firstOrNull { ':' !in it }?.substringBefore('/') ?: return@mapNotNull null
+                            val candidates = item.peers.filter { it.enabled }.mapNotNull { p ->
+                                p.allowedIp?.let { WorkPeer(it, p.name, p.publicKey) }
+                            }.filter { p -> item.peers.count { it.allowedIp == p.address } == 1 }
+                            SetupInterface(item.id, dns, candidates)
+                        }
+                    } else null
+                    val home = if (loadHome && !data.managed && data.active.isBlank()) {
+                        ru.anisimov.keenwg.data.network.CompanionHomeDeviceClient(transport).load(endpoint).devices.mapNotNull { item ->
+                            val ip = item.reservedIp ?: return@mapNotNull null
+                            if (item.staticReservation && (item.ip.isNullOrEmpty() || item.ip == ip)) item.name to ip else null
+                        }
+                    } else before.home
+                    state.value = WorkUi(data = data, peers = if (setup != null) null else peers,
+                        peerError = peerError, interfaces = interfaces ?: before.interfaces, home = home,
+                        saved = before.saved + if (action == "save" || setup != null) 1 else 0)
                 } else {
                     val code = runCatching { json.parseToJsonElement(response.body).jsonObject["error"]
                         ?.jsonObject?.get("code")?.jsonPrimitive?.content }.getOrNull()

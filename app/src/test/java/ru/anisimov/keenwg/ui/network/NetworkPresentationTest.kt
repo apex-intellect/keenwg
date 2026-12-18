@@ -16,8 +16,9 @@ class NetworkPresentationTest {
         assertEquals(
             listOf(
                 R.string.rules_devices,
-                R.string.rules_addresses,
+                R.string.site_groups,
                 R.string.rules_sites,
+                R.string.rules_addresses,
                 R.string.rules_check,
             ),
             NetworkSegment.entries.map(::networkSegmentLabelResource),

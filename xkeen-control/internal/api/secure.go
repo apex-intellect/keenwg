@@ -161,6 +161,11 @@ func (s *SecureServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if ok {
 			s.handleCatalog(w, request)
 		}
+	case r.URL.Path == "/v1/network/device-routes" && s.routerLocal != nil:
+		request, _, ok := s.authenticate(w, r, auth.ScopeOwner)
+		if ok {
+			s.handleSources(w, request)
+		}
 	case r.URL.Path == "/v1/network/devices" && s.routerLocal != nil:
 		request, _, ok := s.authenticate(w, r, auth.ScopeViewer)
 		if ok {

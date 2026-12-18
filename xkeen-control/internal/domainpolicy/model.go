@@ -20,6 +20,7 @@ var allowedZones = map[string]struct{}{
 }
 
 type Rule struct {
+	Group     string `json:"group,omitempty"`
 	ID        string `json:"id"`
 	Kind      string `json:"kind"`
 	Value     string `json:"value"`
@@ -52,11 +53,12 @@ type Status struct {
 }
 
 type Mutation struct {
-	StateVersion   uint64 `json:"state_version"`
-	IdempotencyKey string `json:"idempotency_key"`
-	Action         string `json:"action"`
-	Rule           *Rule  `json:"rule,omitempty"`
-	RuleID         string `json:"rule_id,omitempty"`
+	Group          *GroupChange `json:"group,omitempty"`
+	StateVersion   uint64       `json:"state_version"`
+	IdempotencyKey string       `json:"idempotency_key"`
+	Action         string       `json:"action"`
+	Rule           *Rule        `json:"rule,omitempty"`
+	RuleID         string       `json:"rule_id,omitempty"`
 }
 
 type Result struct {
@@ -71,6 +73,9 @@ type ReplaceRequest struct {
 }
 
 func CanonicalizeRule(input Rule) (Rule, error) {
+	if input.Group != "" && (!validGroup(input.Group) || input.Protected || (input.Kind != "domain" && input.Kind != "suffix")) {
+		return Rule{}, ErrInvalidPolicy
+	}
 	input.Kind = strings.ToLower(strings.TrimSpace(input.Kind))
 	input.Effect = strings.ToLower(strings.TrimSpace(input.Effect))
 	input.Label = strings.TrimSpace(input.Label)
@@ -103,7 +108,7 @@ func CanonicalizeRule(input Rule) (Rule, error) {
 			return Rule{}, ErrInvalidPolicy
 		}
 		input.Value = strings.ToLower(ascii)
-		if _, ok := allowedZones[input.Value]; !ok {
+		if _, ok := allowedZones[input.Value]; !ok && ((input.Group == "" && input.Source != "zone") || !zonePattern.MatchString(input.Value)) {
 			return Rule{}, ErrInvalidPolicy
 		}
 		if input.Source == "" {

@@ -13,6 +13,8 @@ import (
 // Optional router-root CLI for cookie handoff over SSH. Not a network API.
 // It can operate only the immutable profile already provisioned on disk.
 func (m *Manager) LocalControl() func() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	noop := func() {}
 	if m.lock == nil || !m.lock.LocalControl || os.Geteuid() != 0 || m.root != "" {
 		return noop
@@ -59,7 +61,10 @@ func (m *Manager) handleLocal(c net.Conn) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(8 * time.Second))
 	b, e := bufio.NewReaderSize(c, 4150).ReadSlice('\n')
-	if e != nil || m.lock == nil || !m.lock.LocalControl {
+	m.mu.Lock()
+	policy := m.lock
+	m.mu.Unlock()
+	if e != nil || policy == nil || !policy.LocalControl {
 		return
 	}
 	defer clear(b)
@@ -68,7 +73,7 @@ func (m *Manager) handleLocal(c net.Conn) {
 	switch {
 	case line == "status", line == "disconnect":
 	case strings.HasPrefix(line, "cookie "):
-		op = Request{Action: "connect", Profile: m.lock.Profile, Cookie: true, Secret: strings.TrimPrefix(line, "cookie ")}
+		op = Request{Action: "connect", Profile: policy.Profile, Cookie: true, Secret: strings.TrimPrefix(line, "cookie ")}
 	default:
 		return
 	}

@@ -77,6 +77,8 @@ func (s *SecureServer) handleReservation(w http.ResponseWriter, r *http.Request,
 		writeError(w, http.StatusBadRequest, "unsupported_schema")
 		return
 	}
+	sourceLock.Lock()
+	defer sourceLock.Unlock()
 	document, err := s.routerLocal.SnapshotHome(r.Context())
 	if err != nil {
 		writeRouterLocalError(w, err)
@@ -85,6 +87,10 @@ func (s *SecureServer) handleReservation(w http.ResponseWriter, r *http.Request,
 	mac := ""
 	for _, device := range document.Devices {
 		if device.ID == deviceID {
+			if hasSourceRoute(device.ReservedIP) {
+				writeError(w, http.StatusConflict, "source_route_active")
+				return
+			}
 			mac = device.MAC
 			break
 		}

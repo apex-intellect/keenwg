@@ -1,6 +1,8 @@
 package ru.anisimov.keenwg.ui.network
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,12 +38,12 @@ fun NetworkSegmentControl(state: NetworkUiState, onSelect: (NetworkSegment) -> U
         shape = ContinuousShape(KeenRadius.control),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Row(Modifier.fillMaxWidth().padding(KeenScale.dp5), horizontalArrangement = Arrangement.spacedBy(KeenSpacing.tight)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(KeenScale.dp5), horizontalArrangement = Arrangement.spacedBy(KeenSpacing.tight)) {
             NetworkSegment.entries.forEach { segment ->
                 val selected = state.selectedSegment == segment
                 Surface(
                     onClick = { onSelect(segment) },
-                    modifier = Modifier.weight(1f).heightIn(min = KeenSize.touch).semantics {
+                    modifier = Modifier.heightIn(min = KeenSize.touch).semantics {
                         this.selected = selected
                         role = Role.Tab
                     },
@@ -50,7 +52,7 @@ fun NetworkSegmentControl(state: NetworkUiState, onSelect: (NetworkSegment) -> U
                     contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
                     Column(
-                        Modifier.padding(horizontal = KeenScale.dp3, vertical = KeenScale.dp7),
+                        Modifier.padding(horizontal = KeenSpacing.group, vertical = KeenScale.dp7),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -64,6 +66,7 @@ fun NetworkSegmentControl(state: NetworkUiState, onSelect: (NetworkSegment) -> U
 
 internal fun networkSegmentLabelResource(segment: NetworkSegment): Int = when (segment) {
     NetworkSegment.DEVICES -> R.string.rules_devices
+    NetworkSegment.GROUPS -> R.string.site_groups
     NetworkSegment.IP_ADDRESSES -> R.string.rules_addresses
     NetworkSegment.DOMAINS -> R.string.rules_sites
     NetworkSegment.EXPLAIN -> R.string.rules_check

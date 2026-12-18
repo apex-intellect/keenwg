@@ -109,7 +109,13 @@ fun NetworkScreen(vm: NetworkViewModel = viewModel()) {
             when (state.selectedSegment) {
                 NetworkSegment.DEVICES -> devicesSection(state, vm)
                 NetworkSegment.IP_ADDRESSES -> ipSection(state, vm)
-                NetworkSegment.DOMAINS -> domainSection(state, vm) { recoveryConfirmOpen = true }
+                NetworkSegment.GROUPS -> {
+                    siteGroups(state, vm)
+                    if (state.templates || state.recoveryState?.pending == true) {
+                        readyRulesSection(state, vm) { recoveryConfirmOpen = true }
+                    }
+                }
+                NetworkSegment.DOMAINS -> domainSection(state, vm)
                 NetworkSegment.EXPLAIN -> explainSection(state, vm)
             }
         }
@@ -363,7 +369,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.devicesSection(state:
     item { SectionTitle(stringResource(R.string.rules_devices_title), stringResource(R.string.rules_devices_subtitle)) }
     state.deviceErrorResource?.let { item { StatusNotice(stringResource(R.string.ui_networkscreen_aab7e69417), detail = stringResource(it), isError = true) } }
     if (state.devices.isEmpty() && !state.loading) item { StatusNotice(stringResource(R.string.ui_networkscreen_e3b2260459), detail = stringResource(R.string.ui_networkscreen_1dbbe8a201)) }
-    items(state.devices, key = NetworkDevice::mac) { DeviceCard(it) { vm.requestStaticEdit(it) } }
+    val devices = state.devices.filter { matchesSearch(state.search, it.name, it.ip, it.hostname, it.mac, it.reservedIp) }
+    item { RulesSearch(state.search, vm::search, devices.size) }
+    items(devices, key = NetworkDevice::mac) { DeviceCard(it, state, vm) { vm.requestStaticEdit(it) } }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.ipSection(state: NetworkUiState, vm: NetworkViewModel) {
@@ -382,17 +390,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ipSection(state: Netw
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.domainSection(state: NetworkUiState, vm: NetworkViewModel, onRequestRecovery: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.domainSection(state: NetworkUiState, vm: NetworkViewModel) {
     item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(stringResource(R.string.rules_sites_title), stringResource(R.string.rules_sites_subtitle), Modifier.weight(1f))
             OutlinedButton(onClick = vm::openDomainCreate, enabled = state.domains != null && !state.busy && !state.writesBlocked) { Icon(Icons.Outlined.Add, null); Text(stringResource(R.string.rules_sites_add)) }
         }
     }
-    readyRulesSection(state, vm, onRequestRecovery)
     state.domainErrorResource?.let { item { StatusNotice(stringResource(R.string.ui_networkscreen_a8bfafa797), detail = stringResource(it), isError = true) } }
     state.domains?.warnings?.forEach { warning -> item { StatusNotice(stringResource(R.string.ui_networkscreen_2e92862ecd), detail = warning, isError = true) } }
-    val rules = state.domains?.rules.orEmpty()
+    val rules = state.domains?.rules.orEmpty().filter { it.group.isEmpty() && matchesSearch(state.search, it.label, it.value) }
+    item { RulesSearch(state.search, vm::search, rules.size) }
     if (rules.isEmpty() && state.domainErrorResource == null && !state.loading) item { StatusNotice(stringResource(R.string.ui_networkscreen_d9d5f36869), detail = stringResource(R.string.ui_networkscreen_1bd6688e06)) }
     listOf("direct" to R.string.rules_direct, "vpn" to R.string.rules_via_vpn).forEach { (effect, titleResource) ->
         val group = rules.filter { it.effect == effect }
@@ -436,7 +444,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.domainSection(state: 
         confirmButton = { Button(onClick = onConfirm, enabled = !busy) { Text(stringResource(R.string.ui_networkscreen_be99b13612)) } }, dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.ui_networkscreen_8fbe9b75cb)) } })
 }
 
-@Composable private fun DeviceCard(device: NetworkDevice, onEdit: () -> Unit) {
+@Composable private fun DeviceCard(device: NetworkDevice, state: NetworkUiState, vm: NetworkViewModel, onEdit: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(KeenScale.dp14), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (device.online) Icons.Outlined.Wifi else Icons.Outlined.WifiOff, stringResource(if (device.online) R.string.rules_device_online else R.string.rules_device_offline), tint = if (device.online) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -447,6 +455,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.domainSection(state: 
             }
             IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.rules_device_edit_description, device.name)) }
         }
+        SourceRoute(device, state, vm)
     }
 }
 

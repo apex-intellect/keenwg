@@ -201,9 +201,10 @@ func (s *Server) handleDomainsStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 type domainMutationRequest struct {
-	StateVersion   uint64             `json:"state_version"`
-	IdempotencyKey string             `json:"idempotency_key"`
-	Rule           *domainpolicy.Rule `json:"rule,omitempty"`
+	Group          *domainpolicy.GroupChange `json:"group,omitempty"`
+	StateVersion   uint64                    `json:"state_version"`
+	IdempotencyKey string                    `json:"idempotency_key"`
+	Rule           *domainpolicy.Rule        `json:"rule,omitempty"`
 }
 
 func (s *Server) handleDomainMutation(w http.ResponseWriter, r *http.Request, action, ruleID string) {
@@ -242,13 +243,15 @@ func (s *Server) handleDomainMutation(w http.ResponseWriter, r *http.Request, ac
 		writeError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	if (action == "delete" && request.Rule != nil) || (action != "delete" && request.Rule == nil) {
+	if request.Group != nil && action == "create" && request.Rule == nil {
+		action = "group"
+	} else if request.Group != nil || (action == "delete" && request.Rule != nil) || (action != "delete" && request.Rule == nil) {
 		writeError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	result := s.domains.Mutate(r.Context(), domainpolicy.Mutation{
 		StateVersion: request.StateVersion, IdempotencyKey: request.IdempotencyKey,
-		Action: action, Rule: request.Rule, RuleID: ruleID,
+		Action: action, Rule: request.Rule, RuleID: ruleID, Group: request.Group,
 	})
 	normalizeDomainStatus(&result.Status)
 	code := http.StatusOK

@@ -114,6 +114,7 @@ fun AboutScreen(
             verticalArrangement = Arrangement.spacedBy(KeenSpacing.group),
         ) {
             IdentityCard(provenance)
+            UpdateCard()
 
             RouterComponentCard(onClick = onOpenRouterComponent)
 

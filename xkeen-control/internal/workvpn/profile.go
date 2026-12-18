@@ -24,25 +24,27 @@ type Profile struct {
 	Devices  []string `json:"devices"`
 }
 type Request struct {
-	Revision  string  `json:"revision"`
-	Address   string  `json:"address"`
-	PublicKey string  `json:"public_key"`
-	Session   string  `json:"session"`
-	Action    string  `json:"action"`
-	Profile   Profile `json:"profile"`
-	User      string  `json:"user"`
-	Secret    string  `json:"secret"`
-	Cookie    bool    `json:"cookie"`
+	Setup     *SetupRequest `json:"setup"`
+	Revision  string        `json:"revision"`
+	Address   string        `json:"address"`
+	PublicKey string        `json:"public_key"`
+	Session   string        `json:"session"`
+	Action    string        `json:"action"`
+	Profile   Profile       `json:"profile"`
+	User      string        `json:"user"`
+	Secret    string        `json:"secret"`
+	Cookie    bool          `json:"cookie"`
 }
 type State struct {
-	Access    *Access   `json:"access,omitempty"`
-	Session   string    `json:"session,omitempty"`
-	Route     string    `json:"route,omitempty"`
-	Managed   bool      `json:"managed"`
-	Protocols []string  `json:"protocols"`
-	Profiles  []Profile `json:"profiles"`
-	Active    string    `json:"active"`
-	Status    string    `json:"status"`
+	Setup     *SetupInfo `json:"setup,omitempty"`
+	Access    *Access    `json:"access,omitempty"`
+	Session   string     `json:"session,omitempty"`
+	Route     string     `json:"route,omitempty"`
+	Managed   bool       `json:"managed"`
+	Protocols []string   `json:"protocols"`
+	Profiles  []Profile  `json:"profiles"`
+	Active    string     `json:"active"`
+	Status    string     `json:"status"`
 }
 
 var label = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
@@ -128,6 +130,8 @@ func protocols(s string) []string {
 }
 
 type Manager struct {
+	ownerPolicy    bool
+	verifySetup    func(managedPolicy) bool
 	pins           map[string]string
 	applyPeers     func(map[string]string) error
 	verifyPeers    func(map[string]string) bool
@@ -146,15 +150,12 @@ func New(root string) *Manager {
 	m := &Manager{root: root, dir: filepath.Join(root, "/opt/etc/keenwg/workvpn"), state: State{Status: "idle", Profiles: []Profile{}, Protocols: []string{}}}
 	policy, err := loadManaged(m.dir)
 	m.lockError = err != nil
+	m.verifySetup = func(p managedPolicy) bool { return p.verify() }
+	if policy == nil && err == nil {
+		m.lockError = m.loadOwner() != nil
+	}
 	if policy != nil && !m.lockError {
-		m.lock = policy
-		m.state.Managed = true
-		m.state.Profiles = []Profile{policy.Profile}
-		m.verifyPeers = func(pins map[string]string) bool {
-			effective := *policy
-			effective.PeerHash = pins
-			return len(pins) == 0 || effective.verify()
-		}
+		m.attach(policy)
 		m.lockError = m.loadAccess() != nil
 	}
 	return m
@@ -240,6 +241,10 @@ func (m *Manager) Do(r Request) (State, string) {
 		}
 	}
 	switch r.Action {
+	case "configure":
+		if code := m.configure(r); code != "" {
+			return State{}, code
+		}
 	case "grant", "revoke":
 		if code := m.editAccess(r); code != "" {
 			return State{}, code

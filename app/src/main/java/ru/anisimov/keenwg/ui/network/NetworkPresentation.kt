@@ -7,7 +7,8 @@ import java.net.IDN
 fun segmentCount(segment: NetworkSegment, state: NetworkUiState): Int = when (segment) {
     NetworkSegment.DEVICES -> state.devices.size
     NetworkSegment.IP_ADDRESSES -> state.exclusions?.entries?.size ?: 0
-    NetworkSegment.DOMAINS -> state.domains?.rules?.size ?: 0
+    NetworkSegment.DOMAINS -> state.domains?.rules?.count { it.group.isEmpty() } ?: 0
+    NetworkSegment.GROUPS -> state.domains?.rules.orEmpty().map { it.group }.filter { it.isNotEmpty() }.distinct().size
     NetworkSegment.EXPLAIN -> state.routeExplanation?.steps?.size ?: 0
 }
 
@@ -29,7 +30,7 @@ fun domainMatcherResource(rule: DomainRule): Int = when (rule.kind) {
 fun domainMatcherValue(rule: DomainRule): String =
     if (rule.kind == "suffix") IDN.toUnicode(rule.value) else rule.value
 
-fun canEditDomainRule(rule: DomainRule): Boolean = !rule.isProtected && rule.source != "system"
+fun canEditDomainRule(rule: DomainRule): Boolean = !rule.isProtected && rule.source != "system" && rule.kind != "cidr" && rule.group.isEmpty()
 
 internal fun domainRuleKindResource(kind: String): Int = when (kind) {
     "suffix" -> R.string.rules_site_zone

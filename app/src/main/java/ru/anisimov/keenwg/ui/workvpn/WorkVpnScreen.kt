@@ -28,15 +28,16 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val data = ui.data
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var wizard by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf<WorkProfile?>(null) }
     var deleting by remember { mutableStateOf<WorkProfile?>(null) }
     var disconnect by remember(data?.session, data?.active) { mutableStateOf(false) }
     var saved by rememberSaveable { mutableIntStateOf(ui.saved) }
-    val back: () -> Unit = { if (editing != null) editing = null else onBack() }
-    BackHandler(enabled = editing != null) { back() }
+    val back: () -> Unit = { if (wizard) wizard = false else if (editing != null) editing = null else onBack() }
+    BackHandler(enabled = editing != null || wizard) { back() }
     LaunchedEffect(Unit) { vm.request() }
     LaunchedEffect(ui.saved) {
-        if (saved != ui.saved) { editing = null; saved = ui.saved }
+        if (saved != ui.saved) { editing = null; wizard = false; saved = ui.saved }
     }
     LaunchedEffect(data?.status, ui.error) {
         while (!data?.active.isNullOrEmpty() && ui.error == null) {
@@ -53,7 +54,7 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
                 }
             },
             actions = {
-                IconButton(enabled = !ui.busy, onClick = { vm.request() }) {
+                IconButton(enabled = !ui.busy, onClick = { vm.request(wizard = wizard) }) {
                     Icon(Icons.Outlined.Refresh, stringResource(R.string.oc_refresh))
                 }
             },
@@ -61,14 +62,21 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding()
-                .verticalScroll(key(editing) { rememberScrollState() })
+                .verticalScroll(key(editing, wizard) { rememberScrollState() })
                 .padding(horizontal = KeenSpacing.screen, vertical = KeenSpacing.group),
             verticalArrangement = Arrangement.spacedBy(KeenSpacing.group),
         ) {
             if (data == null && ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (data != null && editing != null && !data.managed) {
+            if (data?.setup != null && wizard && data.active.isEmpty()) {
+                ui.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                if (ui.interfaces == null) {
+                    if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else SetupWizard(data, ui.interfaces.orEmpty(), ui.busy) { profile, request ->
+                    vm.request("configure", profile, setup = request)
+                }
+            } else if (data != null && editing != null && !data.managed) {
                 val current = data.profiles.firstOrNull { it.name == editing }
-                Editor(current, data, ui.busy, ui.error) { vm.request("save", it) }
+                Editor(current, data, ui.busy, ui.error, ui.home, { vm.request(loadHome = true) }) { vm.request("save", it) }
             } else {
                 ui.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 if (data != null) {
@@ -81,6 +89,10 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
                         }
                     }
                     if (data.profiles.isEmpty()) Text(stringResource(R.string.oc_intro))
+                    if (data.setup != null && data.active.isEmpty()) {
+                        KeenOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !ui.busy && data.protocols.isNotEmpty(),
+                            onClick = { wizard = true; vm.request(wizard = true) }) { Text(stringResource(R.string.setup_wg)) }
+                    }
                     data.profiles.forEach { profile ->
                         KeenGlassSurface(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(KeenSpacing.item), verticalArrangement = Arrangement.spacedBy(KeenSpacing.inline)) {
@@ -258,7 +270,8 @@ internal fun PeerAccess(
 }
 
 @Composable
-private fun Editor(p: WorkProfile?, data: WorkState, busy: Boolean, error: Int?, save: (WorkProfile) -> Unit) {
+private fun Editor(p: WorkProfile?, data: WorkState, busy: Boolean, error: Int?,
+    home: List<Pair<String, String>>?, load: () -> Unit, save: (WorkProfile) -> Unit) {
     val options = data.protocols.ifEmpty { protocolNames.keys.toList() }
     var name by rememberSaveable { mutableStateOf(p?.name.orEmpty()) }
     var server by rememberSaveable { mutableStateOf(p?.server.orEmpty()) }
@@ -285,6 +298,14 @@ private fun Editor(p: WorkProfile?, data: WorkState, busy: Boolean, error: Int?,
     Field(R.string.oc_domains, domains, multi = true) { domains = it }
     Text(stringResource(R.string.oc_domain_hint), style = MaterialTheme.typography.bodySmall)
     Field(R.string.oc_devices, devices, multi = true) { devices = it }
+    KeenOutlinedButton(onClick = load, enabled = !busy) { Text(stringResource(R.string.oc_choose_home)) }
+    if (home?.isEmpty() == true) Text(stringResource(R.string.route_reserve))
+    home.orEmpty().forEach { (name, ip) ->
+        val addresses = splitEntries(devices)
+        FilterChip(selected = ip in addresses, enabled = !busy && (ip in addresses || addresses.size < 8),
+            onClick = { devices = (if (ip in addresses) addresses - ip else addresses + ip).joinToString() },
+            label = { Text(name + " · " + ip) })
+    }
     Text(stringResource(R.string.oc_device_hint), style = MaterialTheme.typography.bodySmall)
     error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
     KeenButton(
@@ -299,7 +320,7 @@ private fun Editor(p: WorkProfile?, data: WorkState, busy: Boolean, error: Int?,
 }
 
 @Composable
-private fun Field(label: Int, value: String, enabled: Boolean = true, multi: Boolean = false, change: (String) -> Unit) {
+internal fun Field(label: Int, value: String, enabled: Boolean = true, multi: Boolean = false, change: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = change, enabled = enabled, label = { Text(stringResource(label)) },
         modifier = Modifier.fillMaxWidth(), shape = ContinuousShape(KeenRadius.control), singleLine = !multi,

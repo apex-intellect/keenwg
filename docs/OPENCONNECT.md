@@ -10,7 +10,19 @@ KeenWG controls one router-side session at a time. This is not a second Android 
 - Reserved IPv4 addresses on active brN or nwgN interfaces. Source IP filtering is not user authentication. Use a trusted network; avoid guest networks, shared or reassignable IPs.
 - Each selected client must use that interface's router address as DNS. Browser secure DNS, Private DNS, other resolvers and previously cached answers can bypass the relay. The 198.19.0.0/16 synthetic range must be unused and routed to this router, including over any remote WireGuard client. Check for conflicts with other proxies.
 
-## Configure
+## WireGuard wizard (2.3.7)
+
+With an owner pairing, a supported OpenConnect installation and **no active session**, open **System → Work VPN → WireGuard access**. A root-provisioned `managed.json` takes precedence: its gateway, network scope and policy cannot be replaced from Android.
+
+1. Choose a protocol and a gateway inside the selected domain. For example, enter `https://vpn.example.org` and `example.org`. The wizard creates a **subdomain-only** policy: neither the root nor the gateway is included.
+2. Choose the router WireGuard interface, verify its DNS address, then select up to eight distinct enabled peers with private IPv4 /32 assignments. Use that router DNS on each client. Review any login group and leave ECH compatibility off unless you accept the limitations below.
+3. Decide whether future grants may extend beyond the initial selection. Review and save. Companion checks live public keys and addresses. Saving does **not** sign in. Sign in separately, with approval from your organization.
+
+The wizard writes a private `owner.json` in the workvpn directory, including key fingerprints and current grants. This **replaces the active profile list**. Ordinary profiles in `profiles.json` stay on disk but are not used in this mode. To return to ordinary profiles, an administrator must disconnect, securely archive the owner policy outside the active directory and restart Companion. Review the old profiles before reconnecting. Never commit router state or credentials.
+
+## Configure an ordinary profile
+
+Use the reserved-device picker or enter individual addresses below. This mode is based on source IP, not a WireGuard key. Do not assign a shared device to an individual work account. The LAN picker does not extend an existing managed WireGuard policy.
 
 1. Open **System → Work VPN** and add a profile. Choose a protocol advertised by the installed OpenConnect, e.g. AnyConnect or GlobalProtect. The fallback list is for editing only; refresh after installing the client.
 2. Enter an HTTPS gateway such as `https://vpn.example.org:443`, domains and individual client IPv4 addresses. Use `*.example.org` for subdomains only or `example.org` to include the root. The gateway hostname is excluded. No default route or general corporate subnet is installed.

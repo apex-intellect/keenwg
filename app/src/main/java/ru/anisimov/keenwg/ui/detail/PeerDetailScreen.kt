@@ -263,6 +263,23 @@ fun PeerDetailScreen(
         }
     }
 
+    if (state.showPublicSettings && peer != null) {
+        AlertDialog(
+            onDismissRequest = vm::clearConf,
+            title = { Text(stringResource(R.string.peer_configuration_title, peer.name)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(KeenSpacing.group)) {
+                    TechnicalLine(stringResource(R.string.peer_technical_ip), peer.ip ?: stringResource(R.string.access_ip_unassigned))
+                    TechnicalLine(stringResource(R.string.peer_technical_public_key), peer.publicKey)
+                    val policy = state.accessPolicy
+                    Text(if (policy == null) stringResource(R.string.wg_local_policy)
+                        else stringResource(R.string.access_policy_summary, policy.allowedNetworks.joinToString(), policy.dnsServers.joinToString().ifBlank { "—" }))
+                    Text(stringResource(R.string.wg_public_only), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = vm::clearConf) { Text(stringResource(R.string.wg_ok)) } },
+        )
+    }
     state.conf?.let { conf ->
         AlertDialog(
             onDismissRequest = vm::clearConf,
@@ -555,8 +572,7 @@ private fun ConfigurationSection(hasOperation: Boolean, canRename: Boolean, onSh
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedButton(onClick = onShowConf, enabled = !hasOperation, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.QrCode2, contentDescription = null)
-                Text(stringResource(R.string.ui_peerdetailscreen_1394e56458))
+                Text(stringResource(R.string.wg_params))
             }
             if (canRename) {
                 TextButton(onClick = onRename, enabled = !hasOperation, modifier = Modifier.fillMaxWidth()) {

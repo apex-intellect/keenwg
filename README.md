@@ -36,6 +36,19 @@ Built by [Apex Intellect](https://apex-intellect.ru/) and contributors. Lead dev
 
 Android emulator captures in the unpaired state. No real router, private keys or fabricated traffic are shown.
 
+## [2.3.7 · Choose what goes where](docs/RELEASE-NOTES-2.3.7.md)
+
+| I want to… | Open | What changes |
+|---|---|---|
+| Bypass XKeen for a TV or console | Rules → Devices | Reserve its IPv4 address, then choose **Bypass XKeen**. **Restore XKeen** returns it to normal rules. |
+| Route several sites together | Rules → Groups | Create a named list, choose direct or VPN, and pause it without losing the list. Templates are optional. |
+| Make an exception for one site | Rules → Sites | Search by name or domain. A zone applies to **all** sites under it. IP destinations have their own tab. |
+| Allow a work device | System → Work VPN | Choose a reserved client in an ordinary profile or use the WireGuard wizard for pinned peer access. [Requirements and limits](docs/OPENCONNECT.md) |
+| Check a WireGuard connection | Access → device → connection settings | Review available public details. Keep the original private configuration; it cannot be reconstructed from a public key. |
+| Get a new APK | System → About | Check manually or opt in to notifications. Android asks before installing. Companion updates are separate. |
+
+Use the matching **2.3.7 Companion** for the new controls. Device bypass requires an existing compatible XKeen source list and both IPv4 chains. It does not grant work access. [Upgrade notes and verification](docs/RELEASE-NOTES-2.3.7.md#upgrade)
+
 ## A calmer way to manage your network
 
 Ivory and graphite, light and dark themes, continuous corners and a floating translucent navigation bar. The native Compose interface uses shared design tokens and components across real screens; it does not invent traffic, devices or connection status.

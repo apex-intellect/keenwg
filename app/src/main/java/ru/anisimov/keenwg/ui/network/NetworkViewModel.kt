@@ -20,6 +20,10 @@ import ru.anisimov.keenwg.data.network.DomainRoutingStatus
 import ru.anisimov.keenwg.data.network.DomainRule
 import ru.anisimov.keenwg.data.network.DomainRuleDraft
 import ru.anisimov.keenwg.data.network.NetworkDevice
+import ru.anisimov.keenwg.data.network.DeviceRoutes
+import ru.anisimov.keenwg.data.network.SourceChange
+import ru.anisimov.keenwg.data.network.DeviceRouteStatus
+import ru.anisimov.keenwg.data.network.SiteGroupChange
 import ru.anisimov.keenwg.data.network.NetworkExclusionEntry
 import ru.anisimov.keenwg.data.network.NetworkExclusionGateway
 import ru.anisimov.keenwg.data.network.NetworkExclusionStatus
@@ -38,7 +42,7 @@ import ru.anisimov.keenwg.data.xkeen.XkeenException
 import ru.anisimov.keenwg.domain.model.ServerSettings
 import ru.anisimov.keenwg.R
 
-enum class NetworkSegment { DEVICES, IP_ADDRESSES, DOMAINS, EXPLAIN }
+enum class NetworkSegment { DEVICES, GROUPS, DOMAINS, IP_ADDRESSES, EXPLAIN }
 
 data class DomainEditorState(
     val original: DomainRule? = null,
@@ -51,6 +55,9 @@ data class NetworkUiState(
     val refreshing: Boolean = false,
     val selectedSegment: NetworkSegment = NetworkSegment.DEVICES,
     val devices: List<NetworkDevice> = emptyList(),
+    val sources: DeviceRouteStatus? = null,
+    val search: String = "",
+    val templates: Boolean = false,
     val deviceErrorResource: Int? = null,
     val pendingDevice: NetworkDevice? = null,
     val busy: Boolean = false,
@@ -84,6 +91,7 @@ class NetworkViewModel(
     private val activeProfileFlow: Flow<ActiveRouterProfile?>? = null,
     private val routeGateway: RouteExplainGateway? = null,
     private val scenarioGateway: ScenarioGateway? = null,
+    private val sourceClient: DeviceRoutes? = null,
 ) : ViewModel() {
     constructor() : this(
         ServiceLocator.settingsStore.settings,
@@ -93,6 +101,7 @@ class NetworkViewModel(
         ServiceLocator.routerProfileStore.activeProfile,
         ServiceLocator.routeExplainGateway,
         ServiceLocator.scenarioGateway,
+        DeviceRoutes(),
     )
 
     private val loadMutex = Mutex()
@@ -103,13 +112,14 @@ class NetworkViewModel(
     init { refresh() }
 
     fun selectSegment(segment: NetworkSegment) {
-        _state.value = _state.value.copy(selectedSegment = segment)
+        _state.value = _state.value.copy(selectedSegment = segment, search = "")
+        if (segment == NetworkSegment.GROUPS && _state.value.scenarioCatalog == null) refreshScenarios()
         if (segment == NetworkSegment.DOMAINS && _state.value.scenarioCatalog == null) refreshScenarios()
     }
 
     fun refreshVisible(): Job = viewModelScope.launch {
         val content = refresh()
-        val readyRules = if (_state.value.selectedSegment == NetworkSegment.DOMAINS) refreshScenarios() else null
+        val readyRules = if (_state.value.selectedSegment in listOf(NetworkSegment.GROUPS, NetworkSegment.DOMAINS)) refreshScenarios() else null
         content.join()
         readyRules?.join()
     }
@@ -128,17 +138,20 @@ class NetworkViewModel(
             val settings = settingsFlow.first()
             val companionEndpoint = runCatching { activeProfileFlow?.first()?.requireCompanionEndpoint() }.getOrNull()
             val devicesTask = async { runCatching { gateway.load(settings) } }
+            val sourcesTask = async { runCatching { companionEndpoint?.let { sourceClient?.request(it) } }.getOrNull() }
             val exclusionsTask = async { runCatching { companionEndpoint?.let { exclusionGateway?.load(it) } } }
             val domainsTask = async { runCatching { companionEndpoint?.let { domainGateway?.load(it) } } }
             val devicesResult = devicesTask.await()
             val exclusionsResult = exclusionsTask.await()
             val domainsResult = domainsTask.await()
+            val sources = sourcesTask.await()
             val before = _state.value
             val loadedDomains = domainsResult.getOrNull()
             _state.value = before.copy(
                 loading = false,
                 refreshing = false,
                 devices = devicesResult.getOrNull() ?: before.devices,
+                sources = sources.takeIf { devicesResult.isSuccess },
                 deviceErrorResource = devicesResult.exceptionOrNull()?.let { R.string.network_error_devices },
                 exclusions = exclusionsResult.getOrNull() ?: before.exclusions,
                 exclusionErrorResource = exclusionsResult.exceptionOrNull()?.let { R.string.network_error_exclusions },
@@ -153,7 +166,37 @@ class NetworkViewModel(
         }
     }
 
+    fun search(value: String) { _state.value = _state.value.copy(search = value) }
+    fun templates() { _state.value = _state.value.copy(templates = !_state.value.templates) }
+    fun saveGroup(change: SiteGroupChange, version: ULong) = mutateDomain { client, endpoint, status ->
+        check(status.stateVersion == version)
+        client.group(endpoint, status, change)
+    }
+
+    fun route(change: SourceChange) {
+        val client = sourceClient ?: return
+        val state = _state.value
+        if (state.busy || state.writesBlocked || state.refreshing || state.sources?.revision != change.revision || !mutationMutex.tryLock()) return
+        _state.value = state.copy(busy = true, messageResource = null)
+        viewModelScope.launch {
+            try {
+                val endpoint = activeProfileFlow?.first()?.requireCompanionEndpoint() ?: throw ProtectedAccessMissing()
+                val result = client.request(endpoint, change)
+                _state.value = _state.value.copy(sources = result, messageResource = R.string.route_saved, messageIsError = false)
+            } catch (_: Exception) {
+                _state.value = _state.value.copy(sources = null, messageResource = R.string.route_failed, messageIsError = true)
+            } finally {
+                _state.value = _state.value.copy(busy = false)
+                mutationMutex.unlock()
+            }
+        }
+    }
+
     fun requestStaticEdit(device: NetworkDevice) {
+        if (device.reservedIp != null && device.reservedIp in _state.value.sources?.direct.orEmpty()) {
+            _state.value = _state.value.copy(messageResource = R.string.route_locked, messageIsError = true)
+            return
+        }
         if (!_state.value.busy && !_state.value.writesBlocked) _state.value = _state.value.copy(pendingDevice = device, messageResource = null)
     }
 
