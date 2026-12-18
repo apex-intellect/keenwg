@@ -11,7 +11,7 @@ import (
 )
 
 // Optional router-root CLI for cookie handoff over SSH. Not a network API.
-// It can operate only the immutable profile already provisioned on disk.
+// Only root can hand off an idle managed profile to the paired owner.
 func (m *Manager) LocalControl() func() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -69,6 +69,10 @@ func (m *Manager) handleLocal(c net.Conn) {
 	}
 	defer clear(b)
 	line := string(b[:len(b)-1])
+	if line == "delegate-owner" {
+		fmt.Fprintln(c, m.delegateOwner())
+		return
+	}
 	op := Request{Action: line}
 	switch {
 	case line == "status", line == "disconnect":
@@ -77,6 +81,7 @@ func (m *Manager) handleLocal(c net.Conn) {
 	default:
 		return
 	}
+	op.local = true
 	state, code := m.Do(op)
 	if code != "" {
 		fmt.Fprintln(c, "error", code)

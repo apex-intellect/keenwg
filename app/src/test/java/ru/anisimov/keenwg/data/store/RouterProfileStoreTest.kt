@@ -26,6 +26,37 @@ import ru.anisimov.keenwg.data.installer.SshEndpoint
 class RouterProfileStoreTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
+    @Test fun workLoginIsScopedAndClearedOnUnpair() = runTest {
+        val data = testDataStore("worklogin.preferences_pb")
+        val store = RouterProfileStore(data, PrefixCipher())
+        store.initialize()
+        val first = store.activeProfile.first()!!.profile.copy(
+            certificatePin = "sha256/first", companionUrl = "https://192.168.1.1:18779")
+        val default = WorkLoginScope(first.id, first.certificatePin, "Office", "https://vpn.example.org", "anyconnect")
+        store.upsert(first, RouterSecrets(), true)
+        val logins = store.workLogins
+        val pending = logins.seal(default, "test-person", "fake-only")
+        assertEquals(null, logins.load(default))
+        logins.commit(pending)
+        val payload = data.data.first()[default.slot]!!
+        assertFalse(payload.contains("test-person") || payload.contains("fake-only"))
+        assertEquals("fake-only", logins.load(default)?.password)
+        assertFalse(logins.load(default).toString().contains("fake-only"))
+        val other = WorkLoginScope(first.id, first.certificatePin, "Office", "https://else.example.org", "anyconnect")
+        assertEquals(null, logins.load(other))
+        val second = first.copy(id = "other", certificatePin = "sha256/second")
+        store.upsert(second, RouterSecrets(), true)
+        assertTrue(runCatching { logins.commit(pending) }.isFailure)
+        assertTrue(runCatching { logins.load(default) }.isFailure)
+        store.select(first.id)
+        logins.forget(default)
+        assertEquals(null, logins.load(default))
+        logins.commit(pending)
+        store.clearCompanion(first.id)
+        assertEquals(null, data.data.first()[default.slot])
+        assertTrue(runCatching { logins.commit(pending) }.isFailure)
+    }
+
     @Test fun `fresh install starts with the common local Keenetic address`() = runTest {
         val store = RouterProfileStore(testDataStore("fresh.preferences_pb"), PrefixCipher())
 

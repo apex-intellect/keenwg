@@ -951,8 +951,6 @@
     <string name="update_error">Cannot check the release or open the link. Try again.</string>
     <string name="update_detail">Daily check on GitHub. No router details are sent. Install manually.</string>
     <string name="update_permission">Allow notifications in Android settings and try again.</string>
-    <string name="setup_wg">WireGuard access</string>
-    <string name="setup_explain">Set up one work profile. Only HTTPS to subdomains goes through it. The root domain and VPN gateway are excluded.</string>
     <string name="setup_no_wg">No eligible WireGuard peers</string>
     <string name="setup_group">Login group (optional)</string>
     <string name="setup_domain">Domain, e.g. example.org</string>
@@ -989,4 +987,23 @@
     <string name="oc_choose_home">Choose a reserved home device</string>
     <string name="zone_hint">This rule affects every site in the zone.</string>
     <string name="route_locked">Restore XKeen routing before changing this IP reservation.</string>
+    <string name="oc_login_timeout">The gateway did not finish signing in within 5 minutes. Check MFA and try again.</string>
+    <string name="oc_login_storage">Could not read or update saved credentials. Check them before the next sign-in.</string>
+    <string name="oc_remember">Remember sign-in on this phone</string>
+    <string name="oc_forget">Forget saved sign-in</string>
+    <string name="oc_remember_hint">Only after successful sign-in. Use a reusable password only. MFA is still required if enabled.</string>
+    <string name="work_settings">VPN settings &amp; devices</string>
+    <string name="work_active">You can edit now. End the work session before saving. Sign in again to apply the changes.</string>
+    <string name="work_gateway">VPN gateway</string>
+    <string name="work_locked">This profile is locked by the router administrator.</string>
+    <string name="work_transfer">To edit the gateway, domain, desktop or peer policy, ask the router administrator to transfer this profile to app management. No devices are added automatically.</string>
+    <string name="work_scope">HTTPS for subdomains only. The domain itself and VPN gateway are excluded.</string>
+    <string name="work_enable_grants">To add other keys, open VPN settings and enable additional devices.</string>
+    <string name="work_rdp">Direct Remote Desktop (RDP)</string>
+    <string name="work_pc">Computer name or full DNS name</string>
+    <string name="work_pc_hint">Verify the full name with IT. Use it without an RD Gateway in Windows App for direct RDP. All selected keys can reach this PC on TCP 3389.</string>
+    <string name="work_bad_host">Use a host under the work domain, not the VPN gateway, a URL or an IP.</string>
+    <string name="work_rdp_target">RDP · %1$s:3389</string>
+    <string name="work_old">Update Companion to set up direct RDP.</string>
+    <string name="work_removed">Will lose access: %1$s</string>
 </resources>

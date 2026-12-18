@@ -50,6 +50,12 @@ class RouterProfileStore internal constructor(
         ActiveRouterProfile(profile, secrets)
     }.distinctUntilChanged()
 
+    internal val workLogins = WorkLoginStore(dataStore, cipher) { preferences, scope ->
+        val index = mutableSnapshot(preferences).index
+        index.selectedProfileId == scope.router &&
+            index.profiles.any { it.id == scope.router && it.certificatePin == scope.pin }
+    }
+
     suspend fun initialize() {
         dataStore.edit { preferences ->
             val storedProfiles = preferences[SettingsKeys.profiles]
@@ -70,6 +76,9 @@ class RouterProfileStore internal constructor(
             val current = mutableSnapshot(preferences)
             val profiles = current.index.profiles.toMutableList()
             val existing = profiles.indexOfFirst { it.id == profile.id }
+            if (existing >= 0 && profiles[existing].certificatePin != profile.certificatePin) {
+                preferences.clearWorkLogins(profile.id)
+            }
             if (existing >= 0) profiles[existing] = profile else profiles += profile
             val updatedSecrets = current.secrets + (profile.id to secrets)
             val selected = if (select) profile.id else current.index.selectedProfileId
@@ -91,6 +100,7 @@ class RouterProfileStore internal constructor(
             require(current.index.profiles.any { it.id == id }) { "Router profile not found" }
             check(current.index.profiles.size > 1) { "The last router profile cannot be deleted" }
             val profiles = current.index.profiles.filterNot { it.id == id }
+            preferences.clearWorkLogins(id)
             val selected = if (current.index.selectedProfileId == id) profiles.first().id else current.index.selectedProfileId
             writeSnapshot(
                 preferences,
@@ -136,6 +146,9 @@ class RouterProfileStore internal constructor(
         dataStore.edit { preferences ->
             val current = mutableSnapshot(preferences)
             require(current.index.selectedProfileId == profileId) { "Selected router profile changed" }
+            if (current.index.profiles.single { it.id == profileId }.certificatePin != certificatePin) {
+                preferences.clearWorkLogins(profileId)
+            }
             val profiles = current.index.profiles.map { profile ->
                 if (profile.id == profileId) {
                     profile.copy(
@@ -160,6 +173,7 @@ class RouterProfileStore internal constructor(
 
     suspend fun clearCompanion(profileId: String) {
         dataStore.edit { preferences ->
+            preferences.clearWorkLogins(profileId)
             val current = mutableSnapshot(preferences)
             val profiles = current.index.profiles.map { profile ->
                 if (profile.id == profileId) profile.copy(companionUrl = "", certificatePin = "") else profile

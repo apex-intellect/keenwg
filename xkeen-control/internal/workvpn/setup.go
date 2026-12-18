@@ -14,6 +14,7 @@ import (
 )
 
 type SetupInfo struct {
+	Desktop  string `json:"desktop"`
 	Revision string `json:"revision"`
 	DNS      string `json:"dns"`
 	Group    string `json:"group"`
@@ -21,6 +22,7 @@ type SetupInfo struct {
 }
 
 type SetupRequest struct {
+	Desktop   *string           `json:"desktop"`
 	Interface string            `json:"interface"`
 	DNS       string            `json:"dns"`
 	Group     string            `json:"group"`
@@ -53,7 +55,7 @@ func (m *Manager) useOwner(cfg ownerConfig) error {
 	}
 	m.ownerPolicy = true
 	m.setAccess(cfg.Pins)
-	m.state.Setup = &SetupInfo{rand.Text(), cfg.Policy.RouterDNS, cfg.Policy.AuthGroup, cfg.Policy.AcceptOuterSNI}
+	m.state.Setup = &SetupInfo{Revision: rand.Text(), DNS: cfg.Policy.RouterDNS, Group: cfg.Policy.AuthGroup, Outer: cfg.Policy.AcceptOuterSNI, Desktop: cfg.Policy.Desktop}
 	return nil
 }
 func (m *Manager) loadOwner() error {
@@ -94,6 +96,11 @@ func (m *Manager) configure(r Request) string {
 		return "invalid_profile"
 	}
 	p := managedPolicy{Profile: r.Profile, Interface: "nwg" + strings.TrimPrefix(s.Interface, "Wireguard"), RouterDNS: s.DNS, AuthGroup: s.Group, AllowPeerGrants: s.Expand, AcceptOuterSNI: s.Outer, PeerHash: map[string]string{}}
+	if s.Desktop != nil {
+		p.Desktop = *s.Desktop
+	} else if m.state.Setup.Desktop != "" {
+		return "stale"
+	}
 	for _, ip := range p.Profile.Devices {
 		key := s.Keys[ip]
 		raw, err := base64.StdEncoding.DecodeString(key)

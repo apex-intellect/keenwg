@@ -21,6 +21,7 @@ import (
 // Optional router-admin policy: an immutable profile, one fingerprint
 // per WireGuard address and a local DNS endpoint. Pins never leave the router.
 type managedPolicy struct {
+	Desktop         string            `json:"desktop,omitempty"`
 	AllowPeerGrants bool              `json:"allow_peer_grants,omitempty"`
 	AcceptOuterSNI  bool              `json:"accept_outer_sni,omitempty"`
 	AuthGroup       string            `json:"auth_group,omitempty"`
@@ -39,6 +40,9 @@ func (p managedPolicy) valid() bool {
 		return false
 	}
 	u, _ := url.Parse(p.Profile.Server)
+	if p.Desktop != "" && (!p.Profile.matches(p.Desktop) || strings.ToLower(p.Desktop) != p.Desktop || !validDNS(p.Desktop)) {
+		return false
+	}
 	zone := strings.TrimPrefix(p.Profile.Domains[0], "*.")
 	if !strings.HasSuffix(strings.ToLower(u.Hostname()), "."+zone) || !regexp.MustCompile("^nwg[0-9]+$").MatchString(p.Interface) {
 		return false

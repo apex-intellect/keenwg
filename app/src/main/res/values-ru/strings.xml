@@ -953,8 +953,6 @@
     <string name="update_error">Не удалось проверить версию или открыть ссылку. Повторите попытку.</string>
     <string name="update_detail">Раз в сутки через GitHub. Данные роутера не передаются. Установка вручную.</string>
     <string name="update_permission">Разрешите уведомления в настройках Android и повторите попытку.</string>
-    <string name="setup_wg">Доступ через WireGuard</string>
-    <string name="setup_explain">Один рабочий профиль. Через него идёт только HTTPS к поддоменам. Сам домен и шлюз VPN исключены.</string>
     <string name="setup_no_wg">Нет подходящих подключений WireGuard</string>
     <string name="setup_group">Группа входа (необязательно)</string>
     <string name="setup_domain">Домен, например example.org</string>
@@ -991,4 +989,23 @@
     <string name="oc_choose_home">Выбрать устройство с закреплённым IP</string>
     <string name="zone_hint">Правило применяется ко всем сайтам в зоне.</string>
     <string name="route_locked">Сначала верните правила XKeen, затем измените закреплённый IP.</string>
+    <string name="oc_login_timeout">Вход не завершился за 5 минут. Проверьте подтверждение MFA и повторите вход.</string>
+    <string name="oc_login_storage">Не удалось прочитать или изменить сохранённые данные. Проверьте их при следующем входе.</string>
+    <string name="oc_remember">Запомнить логин и пароль на этом телефоне</string>
+    <string name="oc_forget">Забыть логин и пароль</string>
+    <string name="oc_remember_hint">Сохраняется после успешного входа. Только для постоянного пароля. Подтверждение MFA остаётся.</string>
+    <string name="work_settings">Настройки VPN и устройств</string>
+    <string name="work_active">Можно редактировать. Перед сохранением завершите рабочую сессию, затем войдите заново.</string>
+    <string name="work_gateway">Шлюз VPN</string>
+    <string name="work_locked">Администратор роутера закрепил этот профиль.</string>
+    <string name="work_transfer">Чтобы менять шлюз, домен, удалённый ПК и список разрешённых ключей, администратор должен передать профиль под управление приложения. Новые устройства не получат доступ автоматически.</string>
+    <string name="work_scope">По HTTPS доступны только поддомены. Сам домен и шлюз VPN исключены.</string>
+    <string name="work_enable_grants">Для новых ключей откройте настройки VPN и включите «Разрешить добавлять другие ключи позже».</string>
+    <string name="work_rdp">Прямой доступ к рабочему столу (RDP)</string>
+    <string name="work_pc">Имя компьютера или полное DNS-имя</string>
+    <string name="work_pc_hint">Сверьте полное имя с ИТ. Для прямого RDP укажите его в Windows App без шлюза удалённых рабочих столов. Доступ к ПК по TCP 3389 получат все выбранные ключи.</string>
+    <string name="work_bad_host">Нужен компьютер в рабочем домене. Шлюз VPN, URL и IP не подходят.</string>
+    <string name="work_rdp_target">RDP · %1$s:3389</string>
+    <string name="work_old">Для настройки прямого RDP обновите Companion.</string>
+    <string name="work_removed">Потеряют доступ: %1$s</string>
 </resources>

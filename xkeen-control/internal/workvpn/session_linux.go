@@ -109,6 +109,9 @@ func (s session) rules() [][]string {
 				result = append(result, append(append([]string{}, src...), "-d", dst, "-p", protocol, "--dport", port, "-j", "REDIRECT", "--to-ports", to))
 			}
 			add(pool, "tcp", "443", dataPort)
+			if s.Policy != nil && s.Policy.Desktop != "" {
+				add(pool, "tcp", "3389", dataPort)
+			}
 			for _, dnsAddress := range destinations {
 				add(dnsAddress, "tcp", "53", dnsPort)
 				add(dnsAddress, "udp", "53", dnsPort)

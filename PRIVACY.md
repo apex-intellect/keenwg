@@ -8,7 +8,9 @@ The Android app stores router profiles, encrypted credentials and any locally re
 
 Android release checks are optional. A manual check or the opt-in periodic job contacts GitHub’s public releases API directly. GitHub receives the request address and HTTP metadata, not router credentials, device lists or VPN profiles. The app remembers the preference and last notified version locally. Opening release notes or downloading an APK uses the system browser. Turn off notifications in About to cancel scheduled checks. Router management and configured connection sources remain separate.
 
-Managed work access also stores device public-key fingerprints and authorized IPs locally on the router. The app reads the WireGuard roster on request and compares revision-specific checks before labeling authorized devices. Private WireGuard keys are not used by this feature.
+On Android, **Remember sign-in on this phone** is off by default. When selected, the app stores the username and password locally after confirming the corresponding VPN session. They are encrypted with an Android Keystore key and scoped to the paired router, certificate, profile, protocol and gateway URL. Use only a reusable password, never a one-time code. Session cookies are never remembered. To remove the saved login, open that profile’s sign-in dialog and choose **Forget saved sign-in**, or remove the router pairing. Saving a password does not enable automatic sign-in or disable MFA.
+
+Managed work access also stores device public-key fingerprints, authorized IPs and the optional full Remote Desktop host name locally on the router. The app reads the WireGuard roster on request and compares revision-specific checks before labeling authorized devices. Private WireGuard keys are not used by this feature.
 
 Subscription URLs, VLESS URIs, UUIDs, routing keys and raw Xray configuration are processed by Companion and are not returned through the Android control API. Android’s share sheet receives an exported file only after the user explicitly chooses to share it.
 

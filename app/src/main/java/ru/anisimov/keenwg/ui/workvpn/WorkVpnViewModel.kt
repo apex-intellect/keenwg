@@ -15,6 +15,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import ru.anisimov.keenwg.R
 import ru.anisimov.keenwg.data.ServiceLocator
+import ru.anisimov.keenwg.data.store.SealedLogin
+import ru.anisimov.keenwg.data.store.WorkLoginScope
 import ru.anisimov.keenwg.data.companion.CompanionHttpTransport
 import ru.anisimov.keenwg.data.companion.requireCompanionEndpoint
 import ru.anisimov.keenwg.data.wireguard.CompanionWireGuardClient
@@ -59,13 +61,15 @@ internal fun WorkAccess.rows(allowed: List<String>, peers: List<WorkPeer>): List
 }
 
 @Serializable
-data class SetupInfo(val revision: String, val dns: String, val group: String, val outer: Boolean)
+data class SetupInfo(val revision: String, val dns: String, val group: String, val outer: Boolean,
+    val desktop: String? = null)
 
 @Serializable
 data class SetupRequest(
     @SerialName("interface") val id: String,
     val dns: String, val group: String, val expand: Boolean, val outer: Boolean,
     val keys: Map<String, String>,
+    val desktop: String? = null,
 )
 
 data class SetupInterface(val id: String, val dns: String, val peers: List<WorkPeer>)
@@ -97,6 +101,7 @@ data class WorkState(
 }
 
 data class WorkUi(
+    val loginWarning: Boolean = false,
     val home: List<Pair<String, String>>? = null,
     val interfaces: List<SetupInterface>? = null,
     val peers: List<WorkPeer>? = null,
@@ -121,6 +126,11 @@ internal val protocolNames = mapOf(
 internal fun splitEntries(s: String) = s.split(',', ' ', '\n', '\t')
     .map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
 
+internal class PendingWorkLogin(private val session: String, private val profile: WorkProfile, val sealed: SealedLogin) {
+    fun matches(data: WorkState) = session.isNotBlank() && session == data.session &&
+        profile.name == data.active && profile in data.profiles
+}
+
 class WorkVpnViewModel : ViewModel() {
     private val transport = CompanionHttpTransport(followRedirects = false)
     private val state = MutableStateFlow(WorkUi())
@@ -128,6 +138,23 @@ class WorkVpnViewModel : ViewModel() {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var router: Pair<String, String>? = null
     private var polling: Job? = null
+    private var pendingLogin: PendingWorkLogin? = null
+    private val logins get() = ServiceLocator.routerProfileStore.workLogins
+
+    private fun scope(profile: WorkProfile): WorkLoginScope {
+        val (id, pin) = requireNotNull(router)
+        return WorkLoginScope(id, pin, profile.name, profile.server, profile.protocol)
+    }
+
+    internal suspend fun savedLogin(profile: WorkProfile) = logins.load(scope(profile))
+    internal suspend fun forgetLogin(profile: WorkProfile) = logins.forget(scope(profile))
+
+    private suspend fun confirmedLogin(data: WorkState) {
+        val pending = pendingLogin ?: return
+        if (pending.matches(data) && data.status == "connecting") return
+        pendingLogin = null
+        if (pending.matches(data) && data.status == "connected") logins.commit(pending.sealed)
+    }
 
     fun setRoute(enabled: Boolean) {
         val current = state.value
@@ -140,6 +167,7 @@ class WorkVpnViewModel : ViewModel() {
         secret: String = "", cookie: Boolean = false, background: Boolean = false,
         peer: WorkPeer? = null, loadPeers: Boolean = false,
         setup: SetupRequest? = null, wizard: Boolean = false, loadHome: Boolean = false,
+        rememberLogin: Boolean = false,
     ) {
         if (state.value.busy) return
         if (background && polling?.isActive == true) return
@@ -152,6 +180,7 @@ class WorkVpnViewModel : ViewModel() {
                 val current = requireNotNull(ServiceLocator.routerProfileStore.activeProfile.first())
                 val id = current.profile.id to current.profile.certificatePin
                 if (router != null && id != router) {
+                    pendingLogin = null
                     state.value = WorkUi(error = R.string.oc_changed)
                     return@launch
                 }
@@ -166,7 +195,8 @@ class WorkVpnViewModel : ViewModel() {
                             if (setup != null) {
                                 put("revision", requireNotNull(before.data?.setup).revision)
                                 put("session", before.data.access?.revision.orEmpty())
-                                put("setup", json.encodeToJsonElement(setup))
+                                val fields = json.encodeToJsonElement(setup).jsonObject
+                                put("setup", if (setup.desktop == null) JsonObject(fields - "desktop") else fields)
                             }
                             if (changing || action == "disconnect" || peer != null) {
                                 before.data?.session?.takeIf { it.isNotBlank() }?.let { put("session", it) }
@@ -188,6 +218,30 @@ class WorkVpnViewModel : ViewModel() {
                 }
                 if (response.status == 200) {
                     val data = json.decodeFromString<WorkState>(response.body)
+                    if (setup != null && (data.setup == null || data.profiles.singleOrNull() != profile ||
+                            data.setup.desktop != setup.desktop || data.access?.expand != setup.expand ||
+                            data.access.devices.toSet() != setup.keys.keys)) {
+                        state.value = before.copy(error = R.string.oc_stale)
+                        return@launch
+                    }
+                    var loginWarning = before.loginWarning && action != "connect"
+                    try {
+                        if (action == "connect") {
+                            pendingLogin = null
+                            if (rememberLogin && !cookie && profile != null && data.session.isNotBlank()) {
+                                pendingLogin = PendingWorkLogin(data.session, profile, logins.seal(scope(profile), user, secret))
+                            }
+                        }
+                        confirmedLogin(data)
+                        if (action == "delete" && profile != null) forgetLogin(profile)
+                        if (action == "configure" || action == "save") {
+                            before.data?.profiles.orEmpty().filter { it !in data.profiles }.forEach { forgetLogin(it) }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        loginWarning = true
+                    }
                     if (changing && (data.session != before.data?.session || data.routeEnabled != (action == "resume"))) {
                         state.value = before.copy(error = R.string.oc_stale)
                         return@launch
@@ -210,7 +264,7 @@ class WorkVpnViewModel : ViewModel() {
                         } catch (_: Exception) { null }
                         peerError = peers == null
                     }
-                    val interfaces = if (wizard && data.setup != null && data.active.isBlank()) {
+                    val interfaces = if (wizard && data.setup != null) {
                         CompanionWireGuardClient(transport).load(endpoint).interfaces.mapNotNull { item ->
                             val dns = item.addresses.firstOrNull { ':' !in it }?.substringBefore('/') ?: return@mapNotNull null
                             val candidates = item.peers.filter { it.enabled }.mapNotNull { p ->
@@ -225,8 +279,9 @@ class WorkVpnViewModel : ViewModel() {
                             if (item.staticReservation && (item.ip.isNullOrEmpty() || item.ip == ip)) item.name to ip else null
                         }
                     } else before.home
-                    state.value = WorkUi(data = data, peers = if (setup != null) null else peers,
-                        peerError = peerError, interfaces = interfaces ?: before.interfaces, home = home,
+                    val reset = setup != null || before.data?.access?.interfaceId != data.access?.interfaceId
+                    state.value = WorkUi(data = data, loginWarning = loginWarning, peers = if (reset) null else peers,
+                        peerError = !reset && peerError, interfaces = if (reset) null else interfaces ?: before.interfaces, home = home,
                         saved = before.saved + if (action == "save" || setup != null) 1 else 0)
                 } else {
                     val code = runCatching { json.parseToJsonElement(response.body).jsonObject["error"]

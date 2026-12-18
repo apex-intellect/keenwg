@@ -24,6 +24,7 @@ type Profile struct {
 	Devices  []string `json:"devices"`
 }
 type Request struct {
+	local     bool
 	Setup     *SetupRequest `json:"setup"`
 	Revision  string        `json:"revision"`
 	Address   string        `json:"address"`
@@ -210,7 +211,7 @@ func (m *Manager) Do(r Request) (State, string) {
 	if m.closed {
 		return State{}, "busy"
 	}
-	if m.lockError {
+	if m.lockError || r.local && (m.lock == nil || !m.lock.LocalControl) {
 		return State{}, "managed_policy"
 	}
 	if m.done == nil && m.lock == nil {

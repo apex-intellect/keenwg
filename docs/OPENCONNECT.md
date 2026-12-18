@@ -6,13 +6,13 @@ KeenWG controls one router-side session at a time. This is not a second Android 
 
 - Matching Android and Companion builds, paired with owner access. Older signed Companion assets do not expose this feature.
 - Linux ARM64 router with Entware OpenConnect in `/opt/sbin` or `/opt/bin`, trusted CA certificates, and `/opt/sbin/ipset` and `/opt/sbin/iptables`. Needs set timeouts, match-set, comment, NAT REDIRECT and original TCP destination support.
-- An IPv4 VPN session with at least one gateway-provided DNS resolver. Only TLS over IPv4 TCP port 443 with a visible matching SNI is supported, not UDP/QUIC, IPv6, direct IP access or automatic discovery. ECH is denied unless explicitly enabled for a managed policy.
+- An IPv4 VPN session with at least one gateway-provided DNS resolver. Web traffic requires TLS over IPv4 TCP port 443 with a visible matching SNI. Optional direct RDP is described below. No UDP/QUIC, IPv6, direct IP access or automatic discovery. ECH is denied unless explicitly enabled for a managed policy.
 - Reserved IPv4 addresses on active brN or nwgN interfaces. Source IP filtering is not user authentication. Use a trusted network; avoid guest networks, shared or reassignable IPs.
 - Each selected client must use that interface's router address as DNS. Browser secure DNS, Private DNS, other resolvers and previously cached answers can bypass the relay. The 198.19.0.0/16 synthetic range must be unused and routed to this router, including over any remote WireGuard client. Check for conflicts with other proxies.
 
-## WireGuard wizard (2.3.7)
+## WireGuard wizard (2.3.8)
 
-With an owner pairing, a supported OpenConnect installation and **no active session**, open **System → Work VPN → WireGuard access**. A root-provisioned `managed.json` takes precedence: its gateway, network scope and policy cannot be replaced from Android.
+Open **System → Work VPN → VPN settings & devices** with an owner pairing. You can inspect the gateway and domain during a session. End the work session before saving a new profile, then sign in again. Changing an individual grant in **Choose devices** does not require disconnecting. An administrator-provisioned `managed.json` takes precedence: its gateway, network scope and policy cannot be replaced from Android.
 
 1. Choose a protocol and a gateway inside the selected domain. For example, enter `https://vpn.example.org` and `example.org`. The wizard creates a **subdomain-only** policy: neither the root nor the gateway is included.
 2. Choose the router WireGuard interface, verify its DNS address, then select up to eight distinct enabled peers with private IPv4 /32 assignments. Use that router DNS on each client. Review any login group and leave ECH compatibility off unless you accept the limitations below.
@@ -59,7 +59,19 @@ The router administrator can put a private `managed.json` in `/opt/etc/keenwg/wo
 
 The optional `auth_group` selects the login form group. Each address must match exactly one pinned /32 on this WireGuard interface. Companion checks the pins before login and during lease renewal. If either check fails, the whole session is refused or stopped. The DNS redirect accepts the WireGuard interface address and the configured local router address only. The client must route its DNS address and the synthetic range through WireGuard. The public domain apex and the gateway are excluded.
 
-Only when explicitly enabled, `local_control` provides a root-local Unix socket (`control.sock`, 0600) inside that directory. An SSH administrator may send one newline-terminated command: `status`, `disconnect` or `cookie <session-cookie>`. Pass the cookie on stdin only via a trusted local tool. Do not log, store, paste or include session cookies in arguments. This socket cannot edit the policy. There is no automatic login after a reboot, expiry or revocation; OpenConnect may reconnect while the session is valid.
+Only when explicitly enabled, `local_control` provides a root-local Unix socket (`control.sock`, 0600) inside that directory. Session commands are `status`, `disconnect` and `cookie <session-cookie>`, each newline-terminated. Pass the cookie on stdin only via a trusted local tool. Do not log, store, paste or include session cookies in arguments. There is no automatic login after a reboot, expiry or revocation; OpenConnect may reconnect while the session is valid.
+
+### Transfer an administrator profile to app management
+
+This is a one-time change in authority, not part of an upgrade. Only proceed if **all paired owners** are trusted to change the gateway, domain, work devices and optional RDP host. Review owner pairings and back up the private directory first. With a matching Companion, end the work session, then have the router administrator send the newline-terminated command `delegate-owner` over the existing local control socket. This command is not accepted over HTTP. If local control is disabled, leave the policy locked pending administrator review.
+
+On `delegated`, refresh Work VPN. Companion retains the effective grants (including revocations), enables *future* verified grants, and disables local control. No session starts and no new peer is granted access. The old policy is archived as `managed.pre-owner.json`; the old `access.json`, if present, is not used by the new `owner.json`. Conflicting files, active sessions or changed pins block transfer. After an interrupted operation inspect the files before retrying. For rollback, stop Companion, archive the owner file securely and reconcile all grants made or revoked since transfer **before** restoring the original managed policy and matching access file.
+
+### Direct Remote Desktop (optional)
+
+In the owner wizard, select **Direct Remote Desktop** only if approved for direct RDP. Check the preview: a short name is expanded under the work domain, not discovered. Verify the full DNS name with IT and use that full name in Windows App, with no RD Gateway for this direct connection. A VPN URL and an RD Gateway are independent settings. If a separate RD Gateway is mandatory, use the configuration supplied by IT instead.
+
+All selected WireGuard peers can use the single configured host on TCP 3389. The relay requires a recent answer from VPN DNS for this peer and name, plus an X.224 connection request. It dials the address from that answer only. There is no WAN listener, subnet route or UDP support. Pausing, ending the session or revoking a peer closes the relevant streams. Credentials for Windows stay in the RDP client. Disable this option to return to web-only access.
 
 ### WireGuard access
 
@@ -73,11 +85,17 @@ The base profile and gateway stay read-only. The active selection persists separ
 
 The optional managed-only `accept_outer_sni` setting treats the visible server name as the routing authority even when the browser sends an ECH extension. The name must match the synthetic destination and the policy. Only a recent A lookup through the VPN by this specific WireGuard peer permits forwarding, to a numeric address returned by that lookup. A failed lookup, session change or two minutes without a fresh answer invalidates the peer's permission. This supports browsers sending GREASE ECH, but cannot distinguish GREASE from genuine ECH, validate a hidden inner hostname, or enforce application-layer paths. Keep the setting off if inner-name assurance is required. No TLS certificates are installed on clients.
 
+## Remember sign-in on Android
+
+Only if permitted by your organization, turn on **Remember sign-in on this phone** in the login dialog. Keep the screen open until the session is confirmed. The login is encrypted on the phone, not saved on the router. Changing the gateway, protocol or paired router prevents reuse. Choose **Forget saved sign-in** in the login dialog to erase it. Do not select this for a password containing an OTP. Cookies are never saved. You still start each session explicitly and complete MFA when required.
+
+An unconfirmed status is not a disconnect: the screen retries read-only status checks without repeating any sign-in request. The five-minute initial connection deadline and the OpenConnect reconnection window do not limit the lifetime of a healthy tunnel. The gateway may impose its own idle and session limits.
+
 ## Scope and failure behavior
 
 The owner-only `/v1/work-vpn` endpoint stores up to 16 profiles, each with up to 32 suffixes and 8 devices. The session secret is passed on stdin and is never part of the stored JSON. The router and the gateway must both be trusted.
 
-The script-tun child uses a userspace TCP/IP stack. For selected sources, local DNS on port 53 is redirected to 10535. Unmatched questions are relayed to 127.0.0.1:53, which may change per-client DNS filtering. Matched A questions use only the tunnel DNS, returning short-lived synthetic addresses. Only TCP port 443 to those addresses is redirected to 10536. Before dialing, the relay checks that the visible TLS ClientHello SNI matches the mapped hostname. Missing SNI and non-TLS traffic are rejected. There is no TLS termination or inspection of encrypted content.
+The script-tun child uses a userspace TCP/IP stack. For selected sources, local DNS on port 53 is redirected to 10535. Unmatched questions are relayed to 127.0.0.1:53, which may change per-client DNS filtering. Matched A questions use only the tunnel DNS, returning short-lived synthetic addresses. TCP port 443 (and 3389 only when explicitly configured) to those addresses is redirected to 10536. For HTTPS the relay checks that the visible TLS ClientHello SNI matches the mapped hostname. Missing SNI and non-TLS traffic on 443 are rejected. There is no TLS termination or inspection of encrypted content.
 
 The separate Linux workpilot helper is for a short test via SSH only. It binds loopback port 19443 for one exact TLS name, never installs firewall rules or intercepts client DNS, and never starts a second Companion. Offline mode has no upstream dialer. A real pilot requires an authorized AnyConnect login and the same exact host check. It is not a permanent VPN.
 

@@ -3,8 +3,33 @@ package ru.anisimov.keenwg.ui.workvpn
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import ru.anisimov.keenwg.data.store.SealedLogin
+import ru.anisimov.keenwg.data.store.WorkLoginScope
 
 class WorkVpnTest {
+    @Test fun directDesktopMustBeOneWorkHost() {
+        val gateway = "https://vpn.example.org:9443"
+        fun host(input: String) = desktopHost(input, "*.example.org", gateway)
+        assertEquals("pc-1.example.org", host(" PC-1 "))
+        assertEquals("pc.office.example.org", host("pc.office.example.org"))
+        for (invalid in listOf("", "vpn", "vpn.example.org", "example.org", "badexample.org", "other.test",
+            "10.0.0.4", "*.example.org", "pc:3389", "bad..example.org", "https://pc.example.org")) {
+            assertEquals(invalid, null, host(invalid))
+        }
+    }
+
+    @Test fun onlyOriginalSessionMayConfirmSavedCredentials() {
+        val profile = WorkProfile("Office", "https://vpn.example.org")
+        val scope = WorkLoginScope("home", "pin", profile.name, profile.server, profile.protocol)
+        val pending = PendingWorkLogin("original", profile, SealedLogin(scope, "encrypted"))
+        val data = WorkState(protocols = listOf("anyconnect"), profiles = listOf(profile),
+            active = "Office", session = "original", status = "connected")
+        assertEquals(true, pending.matches(data))
+        assertEquals(false, pending.matches(data.copy(session = "other")))
+        assertEquals(false, pending.matches(data.copy(active = "")))
+        assertEquals(false, pending.matches(data.copy(profiles = listOf(profile.copy(server = "https://new.example.org")))))
+    }
+
     @Test fun onlyConfirmedStateAllowsAChange() {
         val s = WorkState(protocols = listOf("gp"), profiles = emptyList(), active = "Office",
             status = "connected", session = "one", route = "enabled")

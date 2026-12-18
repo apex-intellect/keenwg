@@ -18,6 +18,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import ru.anisimov.keenwg.R
 import ru.anisimov.keenwg.ui.components.*
 import ru.anisimov.keenwg.ui.theme.*
@@ -39,7 +41,15 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
     LaunchedEffect(ui.saved) {
         if (saved != ui.saved) { editing = null; wizard = false; saved = ui.saved }
     }
-    LaunchedEffect(data?.status, ui.error) {
+    LaunchedEffect(data?.status, data?.session, ui.error) {
+        if (ui.error == R.string.oc_error && editing == null && !wizard) {
+            // A lost response says nothing about the session. Retry GET only.
+            for (wait in listOf(2000L, 5000L, 15000L)) {
+                delay(wait)
+                vm.request(background = true)
+            }
+            return@LaunchedEffect
+        }
         while (!data?.active.isNullOrEmpty() && ui.error == null) {
             delay(if (data?.status == "connected") 15000 else 2000)
             vm.request(background = true)
@@ -47,7 +57,7 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
     }
     Scaffold(topBar = {
         KeenTopAppBar(
-            title = { Text(stringResource(if (editing == null) R.string.oc_title else R.string.oc_profile)) },
+            title = { Text(stringResource(if (wizard) R.string.work_settings else if (editing == null) R.string.oc_title else R.string.oc_profile)) },
             navigationIcon = {
                 IconButton(onClick = back) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
@@ -67,12 +77,23 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(KeenSpacing.group),
         ) {
             if (data == null && ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (data?.setup != null && wizard && data.active.isEmpty()) {
+            if (ui.loginWarning) Text(stringResource(R.string.oc_login_storage), color = MaterialTheme.colorScheme.error)
+            if (data != null && wizard) {
                 ui.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                if (ui.interfaces == null) {
+                if (data.setup == null) {
+                    PinnedSettings(data)
+                } else if (ui.interfaces == null) {
                     if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                } else SetupWizard(data, ui.interfaces.orEmpty(), ui.busy) { profile, request ->
-                    vm.request("configure", profile, setup = request)
+                } else key(data.setup.revision, data.access?.revision) {
+                    if (data.active.isNotEmpty()) {
+                        Text(stringResource(R.string.work_active))
+                        if (data.status == "connected" && ui.error == null) KeenOutlinedButton(
+                            onClick = { disconnect = true }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.oc_disconnect)) }
+                    }
+                    SetupWizard(data, ui.interfaces.orEmpty(), ui.busy || ui.error != null) { profile, request ->
+                        vm.request("configure", profile, setup = request)
+                    }
                 }
             } else if (data != null && editing != null && !data.managed) {
                 val current = data.profiles.firstOrNull { it.name == editing }
@@ -83,16 +104,19 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
                     if (ui.error == null) Status(data, ui.busy, ui.changingRoute, vm::setRoute) {
                         if (data.status == "connected") disconnect = true else vm.request("disconnect")
                     }
+                    if (data.managed || data.setup != null) {
+                        KeenOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !ui.busy,
+                            onClick = {
+                                wizard = true
+                                if (data.setup != null) vm.request(wizard = true)
+                            }) { Text(stringResource(R.string.work_settings)) }
+                    }
                     if (data.managed && data.access != null && ui.error == null) {
                         PeerAccess(data, data.access, ui, { vm.request(loadPeers = true) }) { peer, allow ->
                             vm.request(if (allow) "grant" else "revoke", peer = peer)
                         }
                     }
                     if (data.profiles.isEmpty()) Text(stringResource(R.string.oc_intro))
-                    if (data.setup != null && data.active.isEmpty()) {
-                        KeenOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !ui.busy && data.protocols.isNotEmpty(),
-                            onClick = { wizard = true; vm.request(wizard = true) }) { Text(stringResource(R.string.setup_wg)) }
-                    }
                     data.profiles.forEach { profile ->
                         KeenGlassSurface(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(KeenSpacing.item), verticalArrangement = Arrangement.spacedBy(KeenSpacing.inline)) {
@@ -101,7 +125,13 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
                                 Text(profile.server, style = MaterialTheme.typography.bodyMedium)
                                 Text(profile.domains.joinToString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (data.access == null) Text(profile.devices.joinToString(), style = MaterialTheme.typography.bodySmall)
-                                if (data.managed) Text(stringResource(R.string.oc_managed), style = MaterialTheme.typography.bodySmall)
+                                if (data.managed) {
+                                    data.setup?.desktop?.takeIf { it.isNotBlank() }?.let {
+                                        Text(stringResource(R.string.work_rdp_target, it))
+                                    }
+                                    Text(stringResource(if (data.setup == null) R.string.work_locked else R.string.work_scope),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
                                 if (data.active.isEmpty() && ui.error == null) {
                                     if (profile.protocol in data.protocols) {
                                         KeenButton(onClick = { login = profile }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
@@ -126,9 +156,9 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
         }
     }
     login?.let { profile ->
-        Login(profile, { login = null }) { user, secret, cookie ->
+        Login(profile, { vm.savedLogin(profile) }, { vm.forgetLogin(profile) }, { login = null }) { user, secret, cookie, save ->
             login = null
-            vm.request("connect", profile, user, secret, cookie)
+            vm.request("connect", profile, user, secret, cookie, rememberLogin = save)
         }
     }
     if (disconnect && data?.status == "connected" && ui.error == null) {
@@ -164,6 +194,7 @@ internal fun Status(data: WorkState, busy: Boolean, changing: Boolean, onRoute: 
         data.status == "connected" -> R.string.oc_connected
         data.status == "stopping" -> R.string.oc_stopping
         data.status == "authentication_or_network" -> R.string.oc_auth
+        data.status == "timeout" -> R.string.oc_login_timeout
         data.status == "bridge" -> R.string.oc_bridge
         data.status == "firewall" -> R.string.oc_firewall
         else -> R.string.oc_lost
@@ -221,7 +252,8 @@ internal fun PeerAccess(
             Text(stringResource(R.string.oc_peers, access.devices.size), style = MaterialTheme.typography.titleMedium)
             if (expanded) {
                 if (ui.peerError) Text(stringResource(R.string.oc_peers_error), color = MaterialTheme.colorScheme.error)
-                if (!access.expand) Text(stringResource(R.string.oc_pinned), style = MaterialTheme.typography.bodySmall)
+                if (!access.expand) Text(stringResource(if (data.setup != null) R.string.work_enable_grants else R.string.oc_pinned),
+                    style = MaterialTheme.typography.bodySmall)
                 val rows = remember(access, ui.peers) {
                     access.rows(data.profiles.singleOrNull()?.devices.orEmpty(), ui.peers.orEmpty())
                 }
@@ -235,7 +267,8 @@ internal fun PeerAccess(
                                 if (peer.name.isNotBlank()) Text(peer.name, style = MaterialTheme.typography.titleSmall)
                                 Text(peer.address, style = MaterialTheme.typography.bodyMedium)
                             }
-                            Switch(checked = peer.address in access.devices, enabled = ready,
+                                Switch(checked = peer.address in access.devices,
+                                    enabled = ready && (peer.address in access.devices || access.devices.size < 8 && peer.key.isNotBlank()),
                                 onCheckedChange = { pending = peer },
                                 modifier = Modifier.heightIn(min = KeenSize.touch).semantics {
                                     contentDescription = peer.name + " " + peer.address
@@ -258,7 +291,8 @@ internal fun PeerAccess(
             text = {
                 Text(stringResource(R.string.oc_peer_confirm,
                     listOf(peer.name, peer.address).filter { it.isNotBlank() }.joinToString(" · "),
-                    data.profiles.singleOrNull()?.domains.orEmpty().joinToString()))
+                    data.profiles.singleOrNull()?.domains.orEmpty().joinToString() +
+                        data.setup?.desktop?.takeIf { it.isNotBlank() }?.let { "\n" + stringResource(R.string.work_rdp_target, it) }.orEmpty()))
             },
             confirmButton = { KeenTextButton(enabled = ready, onClick = {
                 pending = null
@@ -328,10 +362,29 @@ internal fun Field(label: Int, value: String, enabled: Boolean = true, multi: Bo
 }
 
 @Composable
-private fun Login(profile: WorkProfile, dismiss: () -> Unit, connect: (String, String, Boolean) -> Unit) {
+internal fun Login(profile: WorkProfile, load: suspend () -> ru.anisimov.keenwg.data.store.WorkLogin?,
+    forget: suspend () -> Unit, dismiss: () -> Unit,
+    connect: (String, String, Boolean, Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(true) }
+    var saved by remember { mutableStateOf(false) }
+    var save by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var cookie by remember { mutableStateOf(false) }
     var user by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
+    LaunchedEffect(profile) {
+        try {
+            load()?.let {
+                user = it.user
+                secret = it.password
+                saved = true
+                save = true
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { failed = true }
+        finally { loading = false }
+    }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(profile.name) },
@@ -339,6 +392,11 @@ private fun Login(profile: WorkProfile, dismiss: () -> Unit, connect: (String, S
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(KeenSpacing.inline)) {
                 Text(profile.server)
                 Text(stringResource(R.string.oc_notice), style = MaterialTheme.typography.bodySmall)
+                if (loading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    return@Column
+                }
+                if (failed) Text(stringResource(R.string.oc_login_storage), color = MaterialTheme.colorScheme.error)
                 if (!cookie) Field(R.string.oc_user, user) { user = it }
                 OutlinedTextField(
                     value = secret, onValueChange = { secret = it },
@@ -347,14 +405,41 @@ private fun Login(profile: WorkProfile, dismiss: () -> Unit, connect: (String, S
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
                     shape = ContinuousShape(KeenRadius.control),
                 )
+                if (!cookie) {
+                    if (saved || failed) {
+                        KeenTextButton(onClick = {
+                            loading = true
+                            scope.launch {
+                                try {
+                                    forget()
+                                    saved = false
+                                    failed = false
+                                    save = false
+                                    user = ""
+                                    secret = ""
+                                } catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { failed = true }
+                                finally { loading = false }
+                            }
+                        }) { Text(stringResource(R.string.oc_forget)) }
+                    } else {
+                        val label = stringResource(R.string.oc_remember)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f))
+                            Switch(checked = save, onCheckedChange = { save = it },
+                                modifier = Modifier.semantics { contentDescription = label })
+                        }
+                    }
+                    Text(stringResource(R.string.oc_remember_hint), style = MaterialTheme.typography.bodySmall)
+                }
                 KeenTextButton(onClick = { cookie = !cookie; secret = "" }) {
                     Text(stringResource(if (cookie) R.string.oc_use_password else R.string.oc_use_cookie))
                 }
             }
         },
         confirmButton = {
-            KeenButton(onClick = { connect(user.trim(), secret, cookie); secret = "" },
-                enabled = secret.isNotEmpty() && (cookie || user.isNotBlank())) { Text(stringResource(R.string.oc_connect)) }
+            KeenButton(onClick = { connect(if (cookie) "" else user.trim(), secret, cookie, save && !cookie); secret = "" },
+                enabled = !loading && secret.isNotEmpty() && (cookie || user.isNotBlank())) { Text(stringResource(R.string.oc_connect)) }
         },
         dismissButton = { KeenTextButton(onClick = dismiss) { Text(stringResource(R.string.common_cancel)) } },
     )

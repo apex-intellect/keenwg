@@ -49,7 +49,14 @@ func (r *relay) noteAnswer(source net.Addr, host string, ips []string, err error
 }
 
 func (r *relay) echDestination(source net.Addr, host string) string {
-	if !r.acceptOuterSNI || !r.profile.matches(host) || !r.allow(source) {
+	if !r.acceptOuterSNI {
+		return ""
+	}
+	return r.freshDestination(source, host)
+}
+
+func (r *relay) freshDestination(source net.Addr, host string) string {
+	if !r.profile.matches(host) || !r.allow(source) {
 		return ""
 	}
 	peer, _, err := net.SplitHostPort(source.String())

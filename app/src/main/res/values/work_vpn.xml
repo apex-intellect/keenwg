@@ -21,7 +21,6 @@
     <string name="oc_peer_refresh">Reload devices</string>
     <string name="oc_no_peers">No eligible devices</string>
     <string name="oc_disconnect">End VPN session</string>
-    <string name="oc_managed">Router-managed profile. Only the listed WireGuard peers can access HTTPS subdomains. The apex and VPN gateway are excluded. Sign in again when the session expires.</string>
     <string name="oc_policy_error">Check the managed profile and WireGuard keys on the router.</string>
     <string name="oc_title">Work VPN</string>
     <string name="oc_summary">OpenConnect profiles and split DNS</string>
@@ -35,7 +34,7 @@
     <string name="oc_invalid">Check the HTTPS gateway, domain names and private IPv4 addresses. Do not enter subnets.</string>
     <string name="oc_credentials">Check the login and password or session cookie.</string>
     <string name="oc_stale">Profile or session changed. Refresh and retry.</string>
-    <string name="oc_error">Could not verify the operation. Refresh the router status.</string>
+    <string name="oc_error">VPN status is unconfirmed. The session may still be active. Refresh before signing in again.</string>
     <string name="oc_intro">Choose devices for work sites. Only IPv4 TLS connections on port 443 with a matching visible server name use OpenConnect. Other sites keep their usual routes.</string>
     <string name="oc_connect">Connect</string>
     <string name="oc_unsupported">This protocol is not in the installed build.</string>
@@ -50,7 +49,7 @@
     <string name="oc_auth">Check gateway and credentials. Interactive sign-in is not supported. For MFA use an approved session cookie.</string>
     <string name="oc_bridge">Cannot start isolated VPN. Check that the gateway provides IPv4 and DNS and local ports are available.</string>
     <string name="oc_firewall">Client rules unavailable. Session stopped. Check ipset and iptables.</string>
-    <string name="oc_lost">Connection lost or timed out. Connect again.</string>
+    <string name="oc_lost">The VPN session ended for an unknown reason. Connect again.</string>
     <string name="oc_stop">Disconnect</string>
     <string name="oc_name">Profile name</string>
     <string name="oc_duplicate">This name is already in use.</string>

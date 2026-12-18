@@ -21,7 +21,6 @@
     <string name="oc_peer_refresh">Обновить список</string>
     <string name="oc_no_peers">Нет доступных устройств</string>
     <string name="oc_disconnect">Завершить сеанс VPN</string>
-    <string name="oc_managed">Профиль закреплён на роутере. Доступ только для указанных ключей WireGuard и поддоменов по HTTPS. Сам домен и VPN-шлюз исключены. После окончания сессии войдите снова.</string>
     <string name="oc_policy_error">Проверьте закреплённый профиль и ключи WireGuard на роутере.</string>
     <string name="oc_title">Рабочий VPN</string>
     <string name="oc_summary">Профили OpenConnect и раздельный DNS</string>
@@ -35,7 +34,7 @@
     <string name="oc_invalid">Проверьте HTTPS-шлюз, домены и частные IPv4-адреса. Подсети не допускаются.</string>
     <string name="oc_credentials">Проверьте логин и пароль или сессионный cookie.</string>
     <string name="oc_stale">Профиль или сеанс изменился. Обновите данные и повторите попытку.</string>
-    <string name="oc_error">Не удалось проверить результат. Обновите статус роутера.</string>
+    <string name="oc_error">Статус VPN не подтверждён. Это не означает отключение. Обновите статус перед повторным входом.</string>
     <string name="oc_intro">Выберите устройства для рабочих сайтов. Через OpenConnect идут только TLS-соединения по IPv4 на порт 443 с совпадающим открытым именем сервера. Остальные сайты сохраняют обычные маршруты.</string>
     <string name="oc_connect">Подключить</string>
     <string name="oc_unsupported">В установленной сборке нет этого протокола.</string>
@@ -50,7 +49,7 @@
     <string name="oc_auth">Проверьте шлюз и данные входа. Интерактивный вход не поддерживается. Для MFA нужен разрешённый сессионный cookie.</string>
     <string name="oc_bridge">Не удалось запустить изолированный VPN. Проверьте выдачу IPv4 и DNS шлюзом и доступность локальных портов.</string>
     <string name="oc_firewall">Правила устройств недоступны. Сеанс остановлен. Проверьте ipset и iptables.</string>
-    <string name="oc_lost">Связь потеряна или истекло время ожидания. Подключитесь снова.</string>
+    <string name="oc_lost">Сеанс VPN завершился. Причина неизвестна. Подключитесь снова.</string>
     <string name="oc_stop">Отключить</string>
     <string name="oc_name">Имя профиля</string>
     <string name="oc_duplicate">Имя уже используется.</string>

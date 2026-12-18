@@ -20,6 +20,10 @@ Entwickelt von [Apex Intellect](https://apex-intellect.ru/) und Mitwirkenden. Ve
 
 Aufnahmen des Android-Emulators ohne gekoppelten Router. Keine privaten Schlüssel oder erfundenen Verkehrsdaten.
 
+## [2.3.8 · Einstellungen für das Arbeits-VPN](docs/RELEASE-NOTES-2.3.8.md)
+
+Gateway und Domain bleiben während der Sitzung sichtbar. Mit **Companion 2.3.8** können Eigentümer ihr Profil bearbeiten, WireGuard-Geräte auswählen und optional RDP für einen einzelnen Arbeitsrechner aktivieren. Anmeldedaten lassen sich auf dem Telefon speichern. Gesperrte Profile erfordern eine [Übergabe durch den Administrator](docs/OPENCONNECT.md#transfer-an-administrator-profile-to-app-management).
+
 ## [2.3.7 · Routen verwalten](docs/RELEASE-NOTES-2.3.7.md)
 
 - **Regeln → Geräte:** IPv4-Adresse reservieren, XKeen für ein Gerät umgehen oder wieder die normalen Regeln verwenden. Dafür sind eine kompatible Quellliste und beide IPv4-Ketten erforderlich.

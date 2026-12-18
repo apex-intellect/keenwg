@@ -46,6 +46,7 @@ func Bridge(dir string) error {
 			return fail()
 		}
 		proxy.acceptOuterSNI = s.Policy.AcceptOuterSNI
+		proxy.desktop = s.Policy.Desktop
 		if s.Pins == nil {
 			return fail()
 		}
@@ -147,6 +148,7 @@ type tunnel interface {
 	LookupContextHost(ctx context.Context, host string) ([]string, error)
 }
 type relay struct {
+	desktop        string
 	accessMu       sync.Mutex
 	paused         bool
 	peers          map[string]*routeGate
@@ -340,7 +342,7 @@ func (r *relay) dns(b []byte, network string, source net.Addr) []byte {
 		// Resolve only within the VPN. Never hand a shared corporate IP to
 		// clients: unrelated domains pointing at that IP must stay outside.
 		ips, e := r.net.LookupContextHost(ctx, host)
-		if r.acceptOuterSNI && source != nil && r.allow(source) {
+		if (r.acceptOuterSNI || host == r.desktop) && source != nil && r.allow(source) {
 			r.noteAnswer(source, host, ips, e)
 		}
 		if e != nil || len(ips) == 0 {
@@ -390,7 +392,7 @@ func original(c *net.TCPConn) ([4]byte, uint16, error) {
 }
 func (r *relay) serveTCP(c *net.TCPConn) {
 	ip, port, e := original(c)
-	if e != nil || port != 443 {
+	if e != nil || (port != 443 && port != 3389) {
 		return
 	}
 	r.mu.Lock()
@@ -399,7 +401,41 @@ func (r *relay) serveTCP(c *net.TCPConn) {
 	if host == "" || !r.profile.matches(host) {
 		return
 	}
+	if port == 3389 {
+		r.forwardDesktop(c, host)
+		return
+	}
 	r.forwardClient(c, host)
+}
+
+// Keep RDP separate from the TLS/SNI path. Require a recent VPN DNS
+// answer for this exact peer and host; never accept a client-supplied IP.
+func (r *relay) forwardDesktop(c net.Conn, host string) {
+	if host == "" || host != r.desktop || !r.profile.matches(host) {
+		return
+	}
+	gate := r.gate(c.RemoteAddr())
+	if gate == nil {
+		return
+	}
+	parent := gate.begin()
+	if parent == nil {
+		return
+	}
+	defer gate.active.Done()
+	defer context.AfterFunc(parent, func() { c.Close() })()
+	// TPKT v3 and X.224 Connection Request.
+	_ = c.SetReadDeadline(time.Now().Add(8 * time.Second))
+	var header [6]byte
+	if _, err := io.ReadFull(c, header[:]); err != nil || header[0] != 3 || header[1] != 0 || header[4] < 6 ||
+		int(binary.BigEndian.Uint16(header[2:4])) != int(header[4])+5 || header[5] != 0xe0 {
+		return
+	}
+	target := r.freshDestination(c.RemoteAddr(), host)
+	if target == "" {
+		return
+	}
+	relayStream(parent, c, net.JoinHostPort(target, "3389"), r.net, 4*time.Hour, header[:])
 }
 
 func (r *relay) forwardClient(c net.Conn, host string) {
@@ -436,9 +472,13 @@ func relayTLS(parent context.Context, c net.Conn, host string, stack tunnel, lim
 	if len(prefix) == 0 {
 		return
 	}
+	relayStream(parent, c, net.JoinHostPort(host, "443"), stack, limit, prefix)
+}
+
+func relayStream(parent context.Context, c net.Conn, address string, stack tunnel, limit time.Duration, prefix []byte) {
 	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
-	target, e := stack.DialContext(ctx, "tcp4", net.JoinHostPort(host, "443"))
+	target, e := stack.DialContext(ctx, "tcp4", address)
 	if e != nil {
 		return
 	}
