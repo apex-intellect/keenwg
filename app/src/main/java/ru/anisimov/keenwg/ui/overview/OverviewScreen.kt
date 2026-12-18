@@ -64,6 +64,7 @@ import ru.anisimov.keenwg.domain.model.RouterProfile
 import ru.anisimov.keenwg.ui.navigation.TopLevelDestination
 import ru.anisimov.keenwg.ui.navigation.LocalKeenBottomClearance
 import ru.anisimov.keenwg.ui.components.KeenGlassSurface
+import ru.anisimov.keenwg.ui.about.AppUpdateAction
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,6 +100,7 @@ fun OverviewScreen(
                 .padding(horizontal = KeenSpacing.screen, vertical = KeenSpacing.group),
             verticalArrangement = Arrangement.spacedBy(KeenSpacing.item),
         ) {
+            AppUpdateAction()
             if (state.showProfileSelector) {
                 ProfileSelector(state, onSelectProfile)
             } else {

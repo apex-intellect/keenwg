@@ -948,7 +948,7 @@
     <string name="update_view">View release notes and download the APK</string>
     <string name="update_download">Download %1$s · APK</string>
     <string name="update_latest">No newer stable version</string>
-    <string name="update_error">Cannot check the release or open the link. Try again.</string>
+    <string name="update_error">Cannot verify the release version or its APK.</string>
     <string name="update_detail">Daily check on GitHub. No router details are sent. Install manually.</string>
     <string name="update_permission">Allow notifications in Android settings and try again.</string>
     <string name="setup_no_wg">No eligible WireGuard peers</string>
@@ -1006,4 +1006,12 @@
     <string name="work_rdp_target">RDP · %1$s:3389</string>
     <string name="work_old">Update Companion to set up direct RDP.</string>
     <string name="work_removed">Will lose access: %1$s</string>
+    <string name="update_manual">Download APK from GitHub</string>
+    <string name="update_limited">GitHub request limit reached. Try later.</string>
+    <string name="update_forbidden">GitHub denied access to the release.</string>
+    <string name="update_server">GitHub could not return the latest release.</string>
+    <string name="update_timeout">GitHub took too long to respond.</string>
+    <string name="update_network">Cannot reach GitHub. Check your connection.</string>
+    <string name="update_browser">Cannot open the link. Check your default browser.</string>
+    <string name="update_tls">Cannot verify the secure connection to GitHub.</string>
 </resources>

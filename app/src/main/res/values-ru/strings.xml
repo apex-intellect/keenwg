@@ -950,7 +950,7 @@
     <string name="update_view">Что нового и где скачать APK</string>
     <string name="update_download">Скачать %1$s · APK</string>
     <string name="update_latest">У вас последняя стабильная версия</string>
-    <string name="update_error">Не удалось проверить версию или открыть ссылку. Повторите попытку.</string>
+    <string name="update_error">Не удалось подтвердить номер версии или наличие APK.</string>
     <string name="update_detail">Раз в сутки через GitHub. Данные роутера не передаются. Установка вручную.</string>
     <string name="update_permission">Разрешите уведомления в настройках Android и повторите попытку.</string>
     <string name="setup_no_wg">Нет подходящих подключений WireGuard</string>
@@ -1008,4 +1008,12 @@
     <string name="work_rdp_target">RDP · %1$s:3389</string>
     <string name="work_old">Для настройки прямого RDP обновите Companion.</string>
     <string name="work_removed">Потеряют доступ: %1$s</string>
+    <string name="update_manual">Скачать APK с GitHub</string>
+    <string name="update_limited">Лимит запросов GitHub исчерпан. Попробуйте позже.</string>
+    <string name="update_forbidden">GitHub отказал в доступе к релизу.</string>
+    <string name="update_server">GitHub не вернул данные о релизе.</string>
+    <string name="update_timeout">GitHub не ответил вовремя.</string>
+    <string name="update_network">Нет соединения с GitHub. Проверьте сеть.</string>
+    <string name="update_browser">Не удалось открыть ссылку. Проверьте браузер по умолчанию.</string>
+    <string name="update_tls">Не удалось подтвердить защищённое соединение с GitHub.</string>
 </resources>

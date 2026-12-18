@@ -36,6 +36,10 @@ Built by [Apex Intellect](https://apex-intellect.ru/) and contributors. Lead dev
 
 Android emulator captures in the unpaired state. No real router, private keys or fabricated traffic are shown.
 
+## [2.3.9 · App updates on Overview](docs/RELEASE-NOTES-2.3.9.md)
+
+Select **Check for updates** next to the app version on **Overview**. If the check fails, you can still open GitHub Releases. Daily notifications remain optional in **About**. No Companion upgrade is needed for this change.
+
 ## [2.3.8 · Work VPN settings](docs/RELEASE-NOTES-2.3.8.md)
 
 **System → Work VPN → VPN settings & devices** shows the gateway and domain during a session. Edit owner profiles, review WireGuard grants and optionally allow direct RDP to one work host. Remember sign-in on this phone only if permitted. Install **Companion 2.3.8** for the new controls. Locked profiles require an [administrator handoff](docs/OPENCONNECT.md#transfer-an-administrator-profile-to-app-management).

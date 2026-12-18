@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import kotlinx.coroutines.*
+import ru.anisimov.keenwg.BuildConfig
 import ru.anisimov.keenwg.R
 import ru.anisimov.keenwg.ui.components.*
 import ru.anisimov.keenwg.ui.theme.*
@@ -21,13 +22,8 @@ import ru.anisimov.keenwg.ui.theme.*
 @Composable
 internal fun UpdateCard() {
     val context = LocalContext.current
-    val uri = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(context.newsPrefs().getBoolean("enabled", false)) }
     var blocked by remember { mutableStateOf(enabled && !context.notificationsReady()) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableIntStateOf(0) }
-    var available by remember { mutableStateOf<String?>(null) }
     fun schedule(on: Boolean) {
         blocked = !runCatching { context.scheduleNews(on) }.getOrDefault(false)
         enabled = context.newsPrefs().getBoolean("enabled", false)
@@ -39,27 +35,7 @@ internal fun UpdateCard() {
     KeenGlassSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(KeenSpacing.item), verticalArrangement = Arrangement.spacedBy(KeenSpacing.inline)) {
             Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleMedium)
-            if (message != 0) Text(stringResource(message), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            val version = available
-            KeenOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
-                if (version != null) {
-                    runCatching { uri.openUri(apkLink(version)) }.onFailure { message = R.string.update_error }
-                } else {
-                    busy = true
-                    message = 0
-                    scope.launch {
-                        try {
-                            available = checkLatest()
-                            if (available == null) message = R.string.update_latest
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { message = R.string.update_error }
-                        finally { busy = false }
-                    }
-                }
-            }) {
-                if (busy) CircularProgressIndicator(Modifier.size(KeenSpacing.section), strokeWidth = KeenScale.dp2)
-                else Text(if (version == null) stringResource(R.string.update_check) else stringResource(R.string.update_download, version))
-            }
+            AppUpdateAction()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f))
                 Switch(enabled, { on ->
@@ -71,4 +47,64 @@ internal fun UpdateCard() {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+internal fun AppUpdateAction(check: suspend () -> String? = ::checkLatest) {
+    val uri = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableIntStateOf(0) }
+    var available by remember { mutableStateOf<String?>(null) }
+    fun open(url: String) {
+        message = 0
+        runCatching { uri.openUri(url) }.onFailure { message = R.string.update_browser }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME,
+                Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val version = available
+            KeenTextButton(modifier = Modifier.weight(1.7f, fill = false), enabled = !busy, onClick = {
+                if (version != null) open(apkLink(version))
+                else {
+                    busy = true
+                    message = 0
+                    scope.launch {
+                        try {
+                            available = check()
+                            if (available == null) message = R.string.update_latest
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { message = updateError(e) }
+                        finally { busy = false }
+                    }
+                }
+            }) {
+                if (busy) CircularProgressIndicator(Modifier.size(KeenSpacing.section), strokeWidth = KeenScale.dp2)
+                else Text(if (version == null) stringResource(R.string.update_check) else stringResource(R.string.update_download, version))
+            }
+        }
+        if (message != 0) {
+            Text(stringResource(message), style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (message != R.string.update_latest) {
+                KeenOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { open("$releases/latest") }) {
+                    Text(stringResource(R.string.update_manual))
+                }
+            }
+        }
+    }
+}
+
+internal fun updateError(error: Exception): Int = when (error) {
+    is UpdateHttpError -> when {
+        error.limited -> R.string.update_limited
+        error.code == 403 -> R.string.update_forbidden
+        else -> R.string.update_server
+    }
+    is java.net.SocketTimeoutException, is java.io.InterruptedIOException -> R.string.update_timeout
+    is javax.net.ssl.SSLException -> R.string.update_tls
+    is java.io.IOException -> R.string.update_network
+    else -> R.string.update_error
 }
