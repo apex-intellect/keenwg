@@ -16,7 +16,7 @@ type dnsGrant struct {
 
 func (r *relay) noteAnswer(source net.Addr, host string, ips []string, err error) {
 	peer, _, e := net.SplitHostPort(source.String())
-	if e != nil || !r.profile.matches(host) || !r.allow(source) {
+	if e != nil || !r.workName(host) || !r.allow(source) {
 		return
 	}
 	key := grantKey{peer, host}
@@ -49,14 +49,14 @@ func (r *relay) noteAnswer(source net.Addr, host string, ips []string, err error
 }
 
 func (r *relay) echDestination(source net.Addr, host string) string {
-	if !r.acceptOuterSNI {
+	if !r.acceptOuterSNI || !r.profile.matches(host) {
 		return ""
 	}
 	return r.freshDestination(source, host)
 }
 
 func (r *relay) freshDestination(source net.Addr, host string) string {
-	if !r.profile.matches(host) || !r.allow(source) {
+	if !r.workName(host) || !r.allow(source) {
 		return ""
 	}
 	peer, _, err := net.SplitHostPort(source.String())

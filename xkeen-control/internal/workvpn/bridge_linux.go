@@ -46,7 +46,7 @@ func Bridge(dir string) error {
 			return fail()
 		}
 		proxy.acceptOuterSNI = s.Policy.AcceptOuterSNI
-		proxy.desktop = s.Policy.Desktop
+		proxy.desktops = s.Policy.desktopNames()
 		if s.Pins == nil {
 			return fail()
 		}
@@ -148,7 +148,7 @@ type tunnel interface {
 	LookupContextHost(ctx context.Context, host string) ([]string, error)
 }
 type relay struct {
-	desktop        string
+	desktops       []string
 	accessMu       sync.Mutex
 	paused         bool
 	peers          map[string]*routeGate
@@ -308,6 +308,12 @@ func localDNS(ctx context.Context, b []byte, network string) ([]byte, error) {
 	n, e := conn.Read(buf)
 	return buf[:n], e
 }
+
+// A desktop grants DNS and RDP for that exact host, never web access.
+func (r *relay) workName(host string) bool {
+	return r.profile.matches(host) || slices.Contains(r.desktops, host)
+}
+
 func (r *relay) dns(b []byte, network string, source net.Addr) []byte {
 	var req dnsmessage.Message
 	if len(b) > 4096 || req.Unpack(b) != nil || req.Response || req.OpCode != 0 || len(req.Questions) != 1 {
@@ -315,7 +321,7 @@ func (r *relay) dns(b []byte, network string, source net.Addr) []byte {
 	}
 	q := req.Questions[0]
 	host := strings.ToLower(strings.TrimSuffix(q.Name.String(), "."))
-	work := r.profile.matches(host)
+	work := r.workName(host)
 	parent := context.Background()
 	if work {
 		gate := r.gate(source)
@@ -342,7 +348,7 @@ func (r *relay) dns(b []byte, network string, source net.Addr) []byte {
 		// Resolve only within the VPN. Never hand a shared corporate IP to
 		// clients: unrelated domains pointing at that IP must stay outside.
 		ips, e := r.net.LookupContextHost(ctx, host)
-		if (r.acceptOuterSNI || host == r.desktop) && source != nil && r.allow(source) {
+		if (r.acceptOuterSNI || slices.Contains(r.desktops, host)) && source != nil && r.allow(source) {
 			r.noteAnswer(source, host, ips, e)
 		}
 		if e != nil || len(ips) == 0 {
@@ -398,7 +404,7 @@ func (r *relay) serveTCP(c *net.TCPConn) {
 	r.mu.Lock()
 	host := r.byIP[ip]
 	r.mu.Unlock()
-	if host == "" || !r.profile.matches(host) {
+	if host == "" {
 		return
 	}
 	if port == 3389 {
@@ -411,7 +417,7 @@ func (r *relay) serveTCP(c *net.TCPConn) {
 // Keep RDP separate from the TLS/SNI path. Require a recent VPN DNS
 // answer for this exact peer and host; never accept a client-supplied IP.
 func (r *relay) forwardDesktop(c net.Conn, host string) {
-	if host == "" || host != r.desktop || !r.profile.matches(host) {
+	if host == "" || !slices.Contains(r.desktops, host) {
 		return
 	}
 	gate := r.gate(c.RemoteAddr())

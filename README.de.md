@@ -20,6 +20,10 @@ Entwickelt von [Apex Intellect](https://apex-intellect.ru/) und Mitwirkenden. Ve
 
 Aufnahmen des Android-Emulators ohne gekoppelten Router. Keine privaten Schlüssel oder erfundenen Verkehrsdaten.
 
+## [2.3.10 · Getrennte Regeln für Web und RDP](docs/RELEASE-NOTES-2.3.10.md)
+
+Unter **System → Work VPN → VPN settings & devices** lassen sich bis zu 32 Webdomains und acht RDP-Rechner unabhängig vom VPN-Gateway einrichten. App und Companion aktualisieren. Die Arbeitssitzung wird beendet. [Anleitung](docs/OPENCONNECT.md#direct-remote-desktop-optional)
+
 ## [2.3.9 · App-Updates in der Übersicht](docs/RELEASE-NOTES-2.3.9.md)
 
 In der **Übersicht** können Sie neben der Versionsnummer nach Updates suchen. Bei einem Fehler lässt sich die Veröffentlichung auf GitHub direkt öffnen. Tägliche Benachrichtigungen bleiben unter **Über die App** optional. Ein Companion-Update ist dafür nicht nötig.

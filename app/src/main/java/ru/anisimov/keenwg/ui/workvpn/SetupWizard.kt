@@ -3,6 +3,8 @@ package ru.anisimov.keenwg.ui.workvpn
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,14 +33,22 @@ internal fun PinnedSettings(data: WorkState) {
     Text(stringResource(R.string.work_transfer))
 }
 
-internal fun desktopHost(input: String, zone: String, gateway: String): String? {
-    val suffix = zone.removePrefix("*.")
+private val dnsLabel = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+private fun validName(host: String) = host.length <= 253 && '.' in host &&
+    host.any { it in 'a'..'z' } && host.split('.').all { it.matches(dnsLabel) }
+
+internal fun webZone(input: String): String? {
+    val host = input.trim().removePrefix("*.").removeSuffix(".").lowercase()
+    return if (validName(host)) "*.$host" else null
+}
+
+internal fun desktopHost(input: String, zone: String?, gateway: String, independent: Boolean = false): String? {
+    val suffix = zone?.removePrefix("*.")
     val name = input.trim().lowercase()
-    val host = if ('.' in name) name else "$name.$suffix"
+    val host = if ('.' in name) name else if (suffix != null) "$name.$suffix" else return null
     val server = runCatching { java.net.URI(gateway).host }.getOrNull() ?: return null
     return host.takeIf {
-        host.length <= 253 && host.endsWith(".$suffix") && !host.equals(server, ignoreCase = true) &&
-            host.split('.').all { it.matches(Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")) }
+        validName(host) && (independent || host.endsWith(".$suffix")) && !host.equals(server, ignoreCase = true)
     }
 }
 
@@ -49,10 +59,11 @@ internal fun SetupWizard(data: WorkState, interfaces: List<SetupInterface>, busy
     val info = data.setup ?: return
     var name by remember { mutableStateOf(profile?.name.orEmpty()) }
     var server by remember { mutableStateOf(profile?.server.orEmpty()) }
-    var zone by remember { mutableStateOf(profile?.domains?.singleOrNull().orEmpty().removePrefix("*.")) }
+    val flexible = info.desktops != null
+    var zones by remember { mutableStateOf(profile?.domains.orEmpty().map { it.removePrefix("*.") }.ifEmpty { listOf("") }) }
     var group by remember { mutableStateOf(info.group) }
-    var desktop by remember { mutableStateOf(info.desktop.orEmpty()) }
-    var useDesktop by remember { mutableStateOf(desktop.isNotEmpty()) }
+    var computers by remember { mutableStateOf(info.computers.ifEmpty { listOf("") }) }
+    var useDesktop by remember { mutableStateOf(info.computers.isNotEmpty()) }
     var protocol by remember { mutableStateOf(profile?.protocol ?: data.protocols.firstOrNull().orEmpty()) }
     var outer by remember { mutableStateOf(info.outer) }
     var expand by remember { mutableStateOf(data.access?.expand ?: false) }
@@ -66,10 +77,11 @@ internal fun SetupWizard(data: WorkState, interfaces: List<SetupInterface>, busy
     }
     var menu by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
-    val domain = "*." + zone.trim().removePrefix("*.").trim('.').lowercase()
+    val domains = zones.map { webZone(it) }
     val gateway = server.trim().let { if ("://" in it) it else "https://$it" }
-    val target = if (useDesktop) desktopHost(desktop, domain, gateway) else info.desktop?.let { "" }
-    val proposed = WorkProfile(name.trim(), gateway, protocol, listOf(domain), selected.map { it.address })
+    val targets = if (useDesktop) computers.map { desktopHost(it, domains.singleOrNull(), gateway, flexible) } else emptyList()
+    val proposed = WorkProfile(name.trim(), gateway, protocol, domains.filterNotNull(), selected.map { it.address })
+    val validRules = listOf(domains, targets).all { null !in it && it.distinct().size == it.size }
     Text(stringResource(R.string.work_gateway), style = MaterialTheme.typography.titleMedium)
     Field(R.string.oc_name, name) { name = it }
     Box {
@@ -82,15 +94,16 @@ internal fun SetupWizard(data: WorkState, interfaces: List<SetupInterface>, busy
     }
     Field(R.string.oc_server, server) { server = it }
     Field(R.string.setup_group, group) { group = it }
-    Field(R.string.setup_domain, zone) { zone = it }
-    Text(stringResource(R.string.work_scope), style = MaterialTheme.typography.bodySmall)
     HorizontalDivider()
-    if (info.desktop != null) {
+    Text(stringResource(R.string.oc_domains), style = MaterialTheme.typography.titleMedium)
+    RuleFields(zones, domains, false, if (flexible) 32 else 1) { zones = it }
+    Text(stringResource(R.string.work_scope), style = MaterialTheme.typography.bodySmall)
+    if (!flexible) Text(stringResource(R.string.work_single_zone), style = MaterialTheme.typography.bodySmall)
+    HorizontalDivider()
+    if (flexible || info.desktop != null) {
         WizardOption(stringResource(R.string.work_rdp), useDesktop) { useDesktop = it }
         if (useDesktop) {
-            Field(R.string.work_pc, desktop) { desktop = it }
-            if (target != null) Text(stringResource(R.string.work_rdp_target, target))
-            else if (desktop.isNotBlank()) Text(stringResource(R.string.work_bad_host), color = MaterialTheme.colorScheme.error)
+            RuleFields(computers, targets, true, if (flexible) 8 else 1) { computers = it }
             Text(stringResource(R.string.work_pc_hint), style = MaterialTheme.typography.bodySmall)
         }
     } else Text(stringResource(R.string.work_old))
@@ -116,12 +129,12 @@ internal fun SetupWizard(data: WorkState, interfaces: List<SetupInterface>, busy
     WizardOption(stringResource(R.string.setup_outer), outer) { outer = it }
     Text(stringResource(R.string.setup_outer_hint), style = MaterialTheme.typography.bodySmall)
     KeenButton(modifier = Modifier.fillMaxWidth(), onClick = { review = true },
-        enabled = !busy && data.active.isEmpty() && (!useDesktop || target != null) &&
+        enabled = !busy && data.active.isEmpty() && validRules &&
             selected.isNotEmpty() && name.isNotBlank() && server.isNotBlank() &&
-            '.' in domain.drop(2) && dns.isNotBlank() && protocol in data.protocols && link != null) {
+            dns.isNotBlank() && protocol in data.protocols && link != null) {
         Text(stringResource(R.string.setup_review))
     }
-    if (review && link != null && data.active.isEmpty()) AlertDialog(
+    if (review && link != null && data.active.isEmpty() && validRules) AlertDialog(
         onDismissRequest = { review = false },
         title = { Text(stringResource(R.string.setup_review)) },
         text = {
@@ -129,8 +142,9 @@ internal fun SetupWizard(data: WorkState, interfaces: List<SetupInterface>, busy
                 Text(name + " · " + protocol)
                 Text(gateway)
                 if (group.isNotBlank()) Text(group)
-                Text(domain, style = MaterialTheme.typography.titleMedium)
-                if (useDesktop && target != null) Text(stringResource(R.string.work_rdp_target, target))
+                Text(stringResource(R.string.oc_domains), style = MaterialTheme.typography.titleMedium)
+                proposed.domains.forEach { Text(it) }
+                targets.filterNotNull().forEach { Text(stringResource(R.string.work_rdp_target, it)) }
                 Text(link.id + " · DNS " + dns)
                 selected.forEach { Text(it.name + " · " + it.address) }
                 if (missing.isNotEmpty()) Text(stringResource(R.string.work_removed, missing.joinToString()))
@@ -142,10 +156,43 @@ internal fun SetupWizard(data: WorkState, interfaces: List<SetupInterface>, busy
         confirmButton = { KeenButton(enabled = !busy, onClick = {
             review = false
             apply(proposed, SetupRequest(link.id, dns.trim(), group.trim(), expand, outer,
-                selected.associate { it.address to it.key }, target))
+                selected.associate { it.address to it.key },
+                desktop = if (flexible || info.desktop == null) null else targets.singleOrNull().orEmpty(),
+                desktops = if (flexible) targets.filterNotNull() else null))
         }) { Text(stringResource(R.string.oc_save)) } },
         dismissButton = { KeenTextButton(onClick = { review = false }) { Text(stringResource(R.string.common_cancel)) } },
     )
+}
+
+@Composable
+private fun RuleFields(values: List<String>, names: List<String?>, rdp: Boolean, limit: Int,
+    change: (List<String>) -> Unit) {
+    values.forEachIndexed { index, value ->
+        val name = names[index]
+        val error = when {
+            value.isBlank() -> null
+            name == null -> if (!rdp) R.string.work_bad_zone else if (limit == 1) R.string.work_bad_host else R.string.work_bad_pc
+            names.indexOf(name) != index -> R.string.work_duplicate
+            else -> null
+        }
+        val label = stringResource(if (rdp) R.string.work_pc else R.string.setup_domain)
+        OutlinedTextField(
+            value = value, onValueChange = { change(values.toMutableList().apply { set(index, it) }) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = ContinuousShape(KeenRadius.control),
+            label = { Text(label) }, isError = error != null,
+            trailingIcon = if (values.size == 1) null else ({
+                IconButton(onClick = { change(values.filterIndexed { i, _ -> i != index }) }) {
+                    Icon(Icons.Outlined.Close, stringResource(R.string.work_remove_rule, value.ifBlank { label }, index + 1))
+                }
+            }),
+        )
+        if (error != null) Text(stringResource(error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        else if (rdp && name != null) Text(stringResource(R.string.work_rdp_target, name), style = MaterialTheme.typography.bodySmall)
+    }
+    if (values.size < limit) KeenTextButton(onClick = { change(values + "") },
+        enabled = names.none { it == null } && names.distinct().size == names.size) {
+        Text(stringResource(if (rdp) R.string.work_add_pc else R.string.work_add_zone))
+    }
 }
 
 @Composable

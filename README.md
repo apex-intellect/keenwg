@@ -36,6 +36,10 @@ Built by [Apex Intellect](https://apex-intellect.ru/) and contributors. Lead dev
 
 Android emulator captures in the unpaired state. No real router, private keys or fabricated traffic are shown.
 
+## [2.3.10 · Independent Work VPN rules](docs/RELEASE-NOTES-2.3.10.md)
+
+In **System → Work VPN → VPN settings & devices**, list up to 32 web domains and eight exact RDP computers. The VPN gateway can use a separate domain. Update both the app and Companion; the work session will end. [Setup guide](docs/OPENCONNECT.md#direct-remote-desktop-optional)
+
 ## [2.3.9 · App updates on Overview](docs/RELEASE-NOTES-2.3.9.md)
 
 Select **Check for updates** next to the app version on **Overview**. If the check fails, you can still open GitHub Releases. Daily notifications remain optional in **About**. No Companion upgrade is needed for this change.

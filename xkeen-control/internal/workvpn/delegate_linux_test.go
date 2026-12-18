@@ -121,11 +121,25 @@ func TestDesktopScope(t *testing.T) {
 	addr := &net.UDPAddr{IP: net.ParseIP(peer)}
 	r.noteAnswer(addr, p.Desktop, []string{"10.25.0.1"}, nil)
 	try(peer, p.Desktop, 224, "")
-	r.desktop = p.Desktop
+	r.desktops = p.desktopNames()
 	try(peer, p.Desktop, 224, "tcp4 10.25.0.1:3389")
 	try("10.8.0.5", p.Desktop, 224, "")
 	try(peer, "other.example.org", 224, "")
 	try(peer, p.Desktop, 1, "")
+	r.desktops = []string{"pc.office.local", "two.other.test"}
+	r.acceptOuterSNI = true
+	for _, host := range r.desktops {
+		try(peer, host, 224, "")
+		r.noteAnswer(addr, host, []string{"10.25.0.1"}, nil)
+		try(peer, host, 224, "tcp4 10.25.0.1:3389")
+		try("10.8.0.5", host, 224, "")
+		if r.echDestination(addr, host) != "" || r.profile.matches(host) {
+			t.Fatal("RDP-only name became a web route")
+		}
+	}
+	try(peer, p.Desktop, 224, "")
+	try(peer, "sub.pc.office.local", 224, "")
+	r.desktops = p.desktopNames()
 	r.setDevices(nil)
 	r.setDevices(p.Profile.Devices)
 	try(peer, p.Desktop, 224, "")

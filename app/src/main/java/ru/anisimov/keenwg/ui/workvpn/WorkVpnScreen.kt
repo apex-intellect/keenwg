@@ -126,7 +126,7 @@ fun WorkVpnScreen(onBack: () -> Unit, vm: WorkVpnViewModel = viewModel()) {
                                 Text(profile.domains.joinToString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (data.access == null) Text(profile.devices.joinToString(), style = MaterialTheme.typography.bodySmall)
                                 if (data.managed) {
-                                    data.setup?.desktop?.takeIf { it.isNotBlank() }?.let {
+                                    data.setup?.computers.orEmpty().forEach {
                                         Text(stringResource(R.string.work_rdp_target, it))
                                     }
                                     Text(stringResource(if (data.setup == null) R.string.work_locked else R.string.work_scope),
@@ -292,7 +292,8 @@ internal fun PeerAccess(
                 Text(stringResource(R.string.oc_peer_confirm,
                     listOf(peer.name, peer.address).filter { it.isNotBlank() }.joinToString(" · "),
                     data.profiles.singleOrNull()?.domains.orEmpty().joinToString() +
-                        data.setup?.desktop?.takeIf { it.isNotBlank() }?.let { "\n" + stringResource(R.string.work_rdp_target, it) }.orEmpty()))
+                        data.setup?.computers.orEmpty().map { stringResource(R.string.work_rdp_target, it) }
+                            .joinToString("") { "\n$it" }), modifier = Modifier.verticalScroll(rememberScrollState()))
             },
             confirmButton = { KeenTextButton(enabled = ready, onClick = {
                 pending = null

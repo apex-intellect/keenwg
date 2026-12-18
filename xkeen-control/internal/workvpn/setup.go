@@ -14,14 +14,16 @@ import (
 )
 
 type SetupInfo struct {
-	Desktop  string `json:"desktop"`
-	Revision string `json:"revision"`
-	DNS      string `json:"dns"`
-	Group    string `json:"group"`
-	Outer    bool   `json:"outer"`
+	Desktops []string `json:"desktops"`
+	Desktop  string   `json:"desktop"`
+	Revision string   `json:"revision"`
+	DNS      string   `json:"dns"`
+	Group    string   `json:"group"`
+	Outer    bool     `json:"outer"`
 }
 
 type SetupRequest struct {
+	Desktops  []string          `json:"desktops"`
 	Desktop   *string           `json:"desktop"`
 	Interface string            `json:"interface"`
 	DNS       string            `json:"dns"`
@@ -55,14 +57,16 @@ func (m *Manager) useOwner(cfg ownerConfig) error {
 	}
 	m.ownerPolicy = true
 	m.setAccess(cfg.Pins)
-	m.state.Setup = &SetupInfo{Revision: rand.Text(), DNS: cfg.Policy.RouterDNS, Group: cfg.Policy.AuthGroup, Outer: cfg.Policy.AcceptOuterSNI, Desktop: cfg.Policy.Desktop}
+	names := cfg.Policy.desktopNames()
+	m.state.Setup = &SetupInfo{Revision: rand.Text(), DNS: cfg.Policy.RouterDNS, Group: cfg.Policy.AuthGroup, Outer: cfg.Policy.AcceptOuterSNI,
+		Desktop: strings.Join(names, ", "), Desktops: names}
 	return nil
 }
 func (m *Manager) loadOwner() error {
 	path := filepath.Join(m.dir, "owner.json")
 	fi, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		m.state.Setup = &SetupInfo{Revision: rand.Text()}
+		m.state.Setup = &SetupInfo{Revision: rand.Text(), Desktops: []string{}}
 		return nil
 	}
 	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 || fi.Size() > 16384 {
@@ -96,7 +100,15 @@ func (m *Manager) configure(r Request) string {
 		return "invalid_profile"
 	}
 	p := managedPolicy{Profile: r.Profile, Interface: "nwg" + strings.TrimPrefix(s.Interface, "Wireguard"), RouterDNS: s.DNS, AuthGroup: s.Group, AllowPeerGrants: s.Expand, AcceptOuterSNI: s.Outer, PeerHash: map[string]string{}}
-	if s.Desktop != nil {
+	if s.Desktops != nil {
+		if s.Desktop != nil {
+			return "invalid_profile"
+		}
+		p.Desktops = slices.Clone(s.Desktops)
+	} else if m.lock != nil && m.lock.Desktops != nil {
+		// Older apps cannot review this policy. Never let them truncate it.
+		return "stale"
+	} else if s.Desktop != nil {
 		p.Desktop = *s.Desktop
 	} else if m.state.Setup.Desktop != "" {
 		return "stale"

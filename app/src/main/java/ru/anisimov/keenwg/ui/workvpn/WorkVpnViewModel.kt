@@ -62,7 +62,9 @@ internal fun WorkAccess.rows(allowed: List<String>, peers: List<WorkPeer>): List
 
 @Serializable
 data class SetupInfo(val revision: String, val dns: String, val group: String, val outer: Boolean,
-    val desktop: String? = null)
+    val desktop: String? = null, val desktops: List<String>? = null) {
+    val computers: List<String> get() = desktops ?: listOfNotNull(desktop?.takeIf { it.isNotBlank() })
+}
 
 @Serializable
 data class SetupRequest(
@@ -70,6 +72,7 @@ data class SetupRequest(
     val dns: String, val group: String, val expand: Boolean, val outer: Boolean,
     val keys: Map<String, String>,
     val desktop: String? = null,
+    val desktops: List<String>? = null,
 )
 
 data class SetupInterface(val id: String, val dns: String, val peers: List<WorkPeer>)
@@ -196,7 +199,7 @@ class WorkVpnViewModel : ViewModel() {
                                 put("revision", requireNotNull(before.data?.setup).revision)
                                 put("session", before.data.access?.revision.orEmpty())
                                 val fields = json.encodeToJsonElement(setup).jsonObject
-                                put("setup", if (setup.desktop == null) JsonObject(fields - "desktop") else fields)
+                                put("setup", JsonObject(fields.filterValues { it !is JsonNull }))
                             }
                             if (changing || action == "disconnect" || peer != null) {
                                 before.data?.session?.takeIf { it.isNotBlank() }?.let { put("session", it) }
@@ -219,7 +222,8 @@ class WorkVpnViewModel : ViewModel() {
                 if (response.status == 200) {
                     val data = json.decodeFromString<WorkState>(response.body)
                     if (setup != null && (data.setup == null || data.profiles.singleOrNull() != profile ||
-                            data.setup.desktop != setup.desktop || data.access?.expand != setup.expand ||
+                            (if (setup.desktops != null) data.setup.desktops != setup.desktops else data.setup.desktop != setup.desktop) ||
+                            data.access?.expand != setup.expand ||
                             data.access.devices.toSet() != setup.keys.keys)) {
                         state.value = before.copy(error = R.string.oc_stale)
                         return@launch

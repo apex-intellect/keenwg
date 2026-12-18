@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -21,7 +22,10 @@ import (
 // Optional router-admin policy: an immutable profile, one fingerprint
 // per WireGuard address and a local DNS endpoint. Pins never leave the router.
 type managedPolicy struct {
-	Desktop         string            `json:"desktop,omitempty"`
+	Desktop string `json:"desktop,omitempty"`
+	// nil denotes the original single-zone policy. An explicit [] enables
+	// independent web rules with RDP disabled.
+	Desktops        []string          `json:"desktops"`
 	AllowPeerGrants bool              `json:"allow_peer_grants,omitempty"`
 	AcceptOuterSNI  bool              `json:"accept_outer_sni,omitempty"`
 	AuthGroup       string            `json:"auth_group,omitempty"`
@@ -32,19 +36,43 @@ type managedPolicy struct {
 	RouterDNS       string            `json:"router_dns"`
 }
 
+func (p managedPolicy) desktopNames() []string {
+	if p.Desktop != "" {
+		return []string{p.Desktop}
+	}
+	return append([]string{}, p.Desktops...)
+}
+
 func (p managedPolicy) valid() bool {
 	if p.AuthGroup != "" && !clean(p.AuthGroup, 64) {
 		return false
 	}
-	if !p.Profile.valid() || len(p.Profile.Devices) != len(p.PeerHash) || len(p.Profile.Domains) != 1 || !strings.HasPrefix(p.Profile.Domains[0], "*.") {
+	if !p.Profile.valid() || len(p.Profile.Devices) != len(p.PeerHash) {
 		return false
 	}
 	u, _ := url.Parse(p.Profile.Server)
-	if p.Desktop != "" && (!p.Profile.matches(p.Desktop) || strings.ToLower(p.Desktop) != p.Desktop || !validDNS(p.Desktop)) {
+	for _, d := range p.Profile.Domains {
+		if !strings.HasPrefix(d, "*.") {
+			return false
+		}
+	}
+	if p.Desktops == nil {
+		if len(p.Profile.Domains) != 1 || !strings.HasSuffix(strings.ToLower(u.Hostname()), p.Profile.Domains[0][1:]) ||
+			(p.Desktop != "" && (!p.Profile.matches(p.Desktop) || !validDNS(p.Desktop))) {
+			return false
+		}
+	} else if p.Desktop != "" || len(p.Desktops) > 8 {
 		return false
 	}
-	zone := strings.TrimPrefix(p.Profile.Domains[0], "*.")
-	if !strings.HasSuffix(strings.ToLower(u.Hostname()), "."+zone) || !regexp.MustCompile("^nwg[0-9]+$").MatchString(p.Interface) {
+	for i, host := range p.Desktops {
+		if !validDNS(host) || strings.EqualFold(host, u.Hostname()) || slices.Contains(p.Desktops[:i], host) {
+			return false
+		}
+		if _, err := netip.ParseAddr(host); err == nil {
+			return false
+		}
+	}
+	if !regexp.MustCompile("^nwg[0-9]+$").MatchString(p.Interface) {
 		return false
 	}
 	seen := map[string]bool{}
@@ -66,7 +94,7 @@ func loadManaged(dir string) (*managedPolicy, error) {
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
-	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 || fi.Size() > 8192 {
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 || fi.Size() > 16384 {
 		return nil, errors.New("invalid policy file")
 	}
 	data, err := os.ReadFile(path)

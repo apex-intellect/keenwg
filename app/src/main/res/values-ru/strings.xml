@@ -1003,7 +1003,14 @@
     <string name="work_enable_grants">Для новых ключей откройте настройки VPN и включите «Разрешить добавлять другие ключи позже».</string>
     <string name="work_rdp">Прямой доступ к рабочему столу (RDP)</string>
     <string name="work_pc">Имя компьютера или полное DNS-имя</string>
-    <string name="work_pc_hint">Сверьте полное имя с ИТ. Для прямого RDP укажите его в Windows App без шлюза удалённых рабочих столов. Доступ к ПК по TCP 3389 получат все выбранные ключи.</string>
+    <string name="work_pc_hint">В Windows App укажите полное имя ПК без шлюза. Все выбранные ключи получат прямой доступ по RDP к каждому ПК по TCP 3389.</string>
+    <string name="work_add_pc">Добавить компьютер</string>
+    <string name="work_add_zone">Добавить домен</string>
+    <string name="work_remove_rule">Убрать %1$s, строка %2$d</string>
+    <string name="work_duplicate">Этот адрес уже добавлен. Уберите повтор.</string>
+    <string name="work_bad_zone">Введите домен, например example.org, без URL, IP или порта.</string>
+    <string name="work_bad_pc">Укажите полное имя, например pc.office.local. Шлюз VPN, IP и URL не подходят.</string>
+    <string name="work_single_zone">Для нескольких доменов и ПК из другой сети обновите Companion.</string>
     <string name="work_bad_host">Нужен компьютер в рабочем домене. Шлюз VPN, URL и IP не подходят.</string>
     <string name="work_rdp_target">RDP · %1$s:3389</string>
     <string name="work_old">Для настройки прямого RDP обновите Companion.</string>

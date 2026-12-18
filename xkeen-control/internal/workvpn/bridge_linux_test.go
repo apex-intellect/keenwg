@@ -70,6 +70,18 @@ func TestSplitDNS(t *testing.T) {
 	if !r.allow(&net.TCPAddr{IP: net.ParseIP("192.168.1.13")}) || r.allow(&net.UDPAddr{IP: net.ParseIP("192.168.1.14")}) {
 		t.Fatal("source filter")
 	}
+	f.failed = false
+	r.profile.Domains = append(r.profile.Domains, "*.second.org")
+	r.desktops = []string{"pc.office.local"}
+	if lookup("pc.office.local") == lookup("test.second.org") {
+		t.Fatal("web and desktop names shared a synthetic destination")
+	}
+	for _, name := range []string{"office.local", "other.office.local", "sub.pc.office.local", "second.org", "vpn.example.org"} {
+		ask(name, dnsmessage.TypeA)
+	}
+	if local != 8 || r.freshDestination(&net.TCPAddr{IP: net.ParseIP("192.168.1.13")}, "pc.office.local") != "10.25.0.1" {
+		t.Fatal("wrong DNS scope or missing RDP grant")
+	}
 }
 func TestNoSecretOnCommandLineAndScopedRules(t *testing.T) {
 	p := sample()

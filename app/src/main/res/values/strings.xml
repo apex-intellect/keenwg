@@ -1001,7 +1001,14 @@
     <string name="work_enable_grants">To add other keys, open VPN settings and enable additional devices.</string>
     <string name="work_rdp">Direct Remote Desktop (RDP)</string>
     <string name="work_pc">Computer name or full DNS name</string>
-    <string name="work_pc_hint">Verify the full name with IT. Use it without an RD Gateway in Windows App for direct RDP. All selected keys can reach this PC on TCP 3389.</string>
+    <string name="work_pc_hint">Enter the full DNS name in Windows App without an RD Gateway. All selected keys can reach each listed PC on TCP 3389 only for RDP.</string>
+    <string name="work_add_pc">Add computer</string>
+    <string name="work_add_zone">Add domain</string>
+    <string name="work_remove_rule">Remove %1$s, row %2$d</string>
+    <string name="work_duplicate">Already listed. Remove the duplicate.</string>
+    <string name="work_bad_zone">Enter a domain such as example.org, without a URL, IP or port.</string>
+    <string name="work_bad_pc">Use a full DNS name such as pc.office.local, not the VPN gateway, an IP or a URL.</string>
+    <string name="work_single_zone">Update Companion to use multiple domains or PCs from another domain.</string>
     <string name="work_bad_host">Use a host under the work domain, not the VPN gateway, a URL or an IP.</string>
     <string name="work_rdp_target">RDP · %1$s:3389</string>
     <string name="work_old">Update Companion to set up direct RDP.</string>

@@ -63,6 +63,39 @@ class WorkRouteUiTest {
         }
     }
 
+    @Test fun reviewIndependentDomainsAndComputers() {
+        val peer = WorkPeer("10.0.0.5", "Tablet", "public")
+        val link = SetupInterface("Wireguard0", "10.0.0.1", listOf(peer))
+        val info = SetupInfo("rev", link.dns, "", false, "", emptyList())
+        val idle = data.copy(setup = info, active = "", status = "idle")
+        var saved: Pair<WorkProfile, SetupRequest>? = null
+        compose.setContent {
+            KeenWgTheme(darkTheme = true) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SetupWizard(idle, listOf(link), false) { p, s -> saved = p to s }
+                }
+            }
+        }
+        fun click(label: Int) = compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
+        click(R.string.work_add_zone)
+        val zone = compose.onAllNodesWithText(context.getString(R.string.setup_domain))[1]
+        zone.performScrollTo().performTextInput("example.org")
+        compose.onNodeWithText(context.getString(R.string.work_duplicate)).assertExists()
+        zone.performTextReplacement("second.org")
+        compose.onNodeWithContentDescription(context.getString(R.string.work_rdp)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.work_pc)).performScrollTo().performTextInput("pc.office.local")
+        click(R.string.work_add_pc)
+        compose.onAllNodesWithText(context.getString(R.string.work_pc))[1].performScrollTo().performTextInput("two.other.test")
+        compose.onNodeWithContentDescription("Tablet", substring = true).performScrollTo().performClick()
+        click(R.string.setup_review)
+        compose.onNodeWithText(context.getString(R.string.oc_save)).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("*.example.org", "*.second.org"), saved?.first?.domains)
+            assertEquals(listOf("pc.office.local", "two.other.test"), saved?.second?.desktops)
+            assertEquals(null, saved?.second?.desktop)
+        }
+    }
+
     @Test fun rememberedLoginCanBeForgottenWithoutConnecting() {
         var forgotten = false
         compose.setContent {

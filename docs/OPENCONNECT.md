@@ -10,11 +10,11 @@ KeenWG controls one router-side session at a time. This is not a second Android 
 - Reserved IPv4 addresses on active brN or nwgN interfaces. Source IP filtering is not user authentication. Use a trusted network; avoid guest networks, shared or reassignable IPs.
 - Each selected client must use that interface's router address as DNS. Browser secure DNS, Private DNS, other resolvers and previously cached answers can bypass the relay. The 198.19.0.0/16 synthetic range must be unused and routed to this router, including over any remote WireGuard client. Check for conflicts with other proxies.
 
-## WireGuard wizard (2.3.8)
+## WireGuard wizard
 
 Open **System → Work VPN → VPN settings & devices** with an owner pairing. You can inspect the gateway and domain during a session. End the work session before saving a new profile, then sign in again. Changing an individual grant in **Choose devices** does not require disconnecting. An administrator-provisioned `managed.json` takes precedence: its gateway, network scope and policy cannot be replaced from Android.
 
-1. Choose a protocol and a gateway inside the selected domain. For example, enter `https://vpn.example.org` and `example.org`. The wizard creates a **subdomain-only** policy: neither the root nor the gateway is included.
+1. Choose a protocol and the HTTPS gateway. Add one to 32 work domains, one per row. Each entry is **subdomains only**: `example.org` adds `*.example.org`, not the apex. The VPN gateway is always excluded, even when it falls under a listed domain. It can be hosted separately. Do not list a whole zone just to reach one computer.
 2. Choose the router WireGuard interface, verify its DNS address, then select up to eight distinct enabled peers with private IPv4 /32 assignments. Use that router DNS on each client. Review any login group and leave ECH compatibility off unless you accept the limitations below.
 3. Decide whether future grants may extend beyond the initial selection. Review and save. Companion checks live public keys and addresses. Saving does **not** sign in. Sign in separately, with approval from your organization.
 
@@ -69,9 +69,11 @@ On `delegated`, refresh Work VPN. Companion retains the effective grants (includ
 
 ### Direct Remote Desktop (optional)
 
-In the owner wizard, select **Direct Remote Desktop** only if approved for direct RDP. Check the preview: a short name is expanded under the work domain, not discovered. Verify the full DNS name with IT and use that full name in Windows App, with no RD Gateway for this direct connection. A VPN URL and an RD Gateway are independent settings. If a separate RD Gateway is mandatory, use the configuration supplied by IT instead.
+Multiple domains and independent computers require both the updated app and Companion (not available in 2.3.9). Earlier profiles load without rewriting. Older Companions keep the single-domain wizard and require the gateway and PC to be under that domain. After saving the new format, older apps cannot overwrite it. For administrator policies, use `"desktops": ["pc.office.local", "pc2.branch.test"]` or `"desktops": []` for the new format without RDP. Do not combine with legacy `desktop`.
 
-All selected WireGuard peers can use the single configured host on TCP 3389. The relay requires a recent answer from VPN DNS for this peer and name, plus an X.224 connection request. It dials the address from that answer only. There is no WAN listener, subnet route or UDP support. Pausing, ending the session or revoking a peer closes the relevant streams. Credentials for Windows stay in the RDP client. Disable this option to return to web-only access.
+In the owner wizard, select **Direct Remote Desktop** only if approved for direct RDP. Add up to eight exact DNS names. With a single web domain, a short name is expanded under that domain; with several, enter full names. Check the preview. Use the same full name in Windows App without an RD Gateway for direct RDP. If a separate RD Gateway is mandatory, use the configuration supplied by IT instead.
+
+All selected WireGuard peers can use all listed computers on TCP 3389. Adding a computer enables its exact DNS lookup and RDP only, not HTTPS or other hosts in its domain. Independent web rules still apply. The relay requires a recent answer from VPN DNS for this peer and name, plus an X.224 connection request. It dials the address from that answer only. There is no WAN listener, subnet route or UDP support. Pausing, ending the session or revoking a peer closes the relevant streams. Credentials for Windows stay in the RDP client. Disable this option to return to web-only access.
 
 ### WireGuard access
 

@@ -7,6 +7,22 @@ import ru.anisimov.keenwg.data.store.SealedLogin
 import ru.anisimov.keenwg.data.store.WorkLoginScope
 
 class WorkVpnTest {
+    @Test fun independentZonesAndExactComputers() {
+        val gateway = "https://vpn.hosted.org:9443"
+        assertEquals("*.example.org", webZone(" *.Example.ORG. "))
+        for (invalid in listOf(".example.org", "example", "192.168.1.1", "https://a.org", "*.*.test", "bad..name")) {
+            assertEquals(null, webZone(invalid))
+        }
+        fun pc(input: String) = desktopHost(input, null, gateway, independent = true)
+        assertEquals("pc.office.local", pc("PC.office.local"))
+        for (invalid in listOf("pc", "*", "*.office.local", "vpn.hosted.org", "10.0.0.2", "pc.office:3389")) {
+            assertEquals(null, pc(invalid))
+        }
+        val old = SetupInfo("r", "10.0.0.1", "", false, "pc.example.org")
+        assertEquals(listOf("pc.example.org"), old.computers)
+        assertEquals(emptyList<String>(), old.copy(desktops = emptyList()).computers)
+    }
+
     @Test fun directDesktopMustBeOneWorkHost() {
         val gateway = "https://vpn.example.org:9443"
         fun host(input: String) = desktopHost(input, "*.example.org", gateway)
